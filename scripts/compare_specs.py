@@ -46,7 +46,8 @@ def one(d,D,c,wins,end):
     for tag,Y in (('lev',L),('chg',C)):
       m=ols(Y,c); h=m.get_robustcov_results('HAC',maxlags=5); X=sm.add_constant(Y[list(c)]).values
       q=dict(r2=r(m.rsquared,3),sigma=r(math.sqrt(m.scale),2),b=[r(v,3) for v in m.params.iloc[1:]],nw=[r(v,1) for v in h.tvalues[1:]],
-        vif=r(max(vif(X,i) for i in range(1,X.shape[1])),2),n=int(m.nobs))
+        vif=r(max(vif(X,i) for i in range(1,X.shape[1])),2),n=int(m.nobs),adj=r(m.rsquared_adj,3),f=r(m.fvalue,1),
+        coefs=[dict(term='Intercept' if i==0 else NAMES[c[i-1]],b=r(m.params.iloc[i],4),se=r(m.bse.iloc[i],4),t=r(m.tvalues.iloc[i],2),p=r(m.pvalues.iloc[i],4),nw=r(h.tvalues[i],2),vif=r(vif(X,i),2) if i else None) for i in range(X.shape[1])])
       if tag=='lev':
         q.update(eg=r(coint(Y.y,Y[list(c)],maxlag=1,autolag=None)[1],2),hl=r(halflife(m.resid),1),fair=r(m.fittedvalues.iloc[-1],2),resid=r(m.resid.iloc[-1],2),z=r(m.resid.iloc[-1]/math.sqrt(m.scale),2))
       o[tag+w]=q
