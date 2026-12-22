@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2s5s10s 6s regression model</title>
+<meta name="claude:search" content="Interactive regression model of the EUR 2s5s10s 6s swap fly on 1y1y 6s and a forward fly, in levels and daily changes over 3 and 6 months. Tabs cover the fitted model with residuals and diagnostics, a residual signal backtest, and a comparison of every specification tested.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root {
+  --color-fg: #1a1a1a; --color-fg-muted: #5f5f5f; --color-bg: #fafaf8; --color-panel: #ffffff; --color-border-line: #e4e2dc;
+  --cds-text-secondary: #6b6b6b; --cds-chart-grid: #ecebe6; --cds-chart-axis: #c9c7c0; --cds-chart-reference: #7a7a7a;
+  --cds-chart-status-critical: #c8372d; --cds-surface-popover: #ffffff; --cds-border: #dcdad3; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.10);
+  --c0: #2a5bd7; --c1: #e07a1f; --c2: #b8326b;
+  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-anthropic-serif: Georgia, "Times New Roman", serif;
+  --cds-font-size-caption: 12.5px; --cds-font-size-body: 15px; --cds-font-size-heading: 17px; --cds-font-size-title: 26px; --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 18px; --cds-gap-xl: 24px;
+  --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 18px; --cds-radius: 10px;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --color-fg: #ecebe6; --color-fg-muted: #a8a69f; --color-bg: #161615; --color-panel: #1f1f1d; --color-border-line: #33322f;
+  --cds-text-secondary: #a3a19a; --cds-chart-grid: #2b2a28; --cds-chart-axis: #4a4945; --cds-chart-reference: #9a9893;
+  --cds-chart-status-critical: #f0645a; --cds-surface-popover: #262624; --cds-border: #3a3936; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5);
+  --c0: #7aa2ff; --c1: #f5a34f; --c2: #f07ab0;
+} }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); }
+.rg-page { max-width: 1080px; margin: 0 auto; padding: 32px 20px 48px; }
+.rg-foot { margin-top: 28px; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.5; }
+
+.rg { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.rg-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.rg-lede { margin: var(--cds-gap-sm) 0 0; font-size: var(--cds-font-size-body); line-height: 1.5; }
+.rg-lede b, .rg-eq b { font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium); }
+.rg-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-width: 0; }
+.rg-h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
+.rg-sub { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.5; }
+.rg-chart { position: relative; min-height: 300px; width: 100%; }
+.rg-chart svg { display: block; overflow: visible; }
+.rg-chart .rg-axis text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.rg-chart .rg-lab { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.rg-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0; padding: var(--cds-pad-lg) 0; }
+.rg-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 10px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; font-variant-numeric: tabular-nums; }
+.rg-tip div { display: flex; justify-content: space-between; gap: 12px; }
+.rg-tip-k { color: var(--cds-text-secondary); }
+.rg-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.rg-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rg-sw { display: inline-block; width: 14px; height: 0; border-top: 2px solid currentColor; }
+.rg-sw-dot { width: 9px; height: 9px; border: 0; border-radius: 50%; background: currentColor; }
+.rg-sw-dotted { border-top-style: dotted; border-top-width: 2px; }
+.rg-sw-dashed { border-top-style: dashed; border-top-width: 2px; }
+.rg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--cds-gap-md); }
+.rg-tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); }
+.rg-tile-k { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.rg-tile-v { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
+.rg-eq { margin: 0; font-size: var(--cds-font-size-body); line-height: 1.6; }
+.rg-tablewrap { overflow-x: auto; }
+.rg-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.rg-table th, .rg-table td { padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+.rg-table th:first-child, .rg-table td:first-child { text-align: left; }
+.rg-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.rg-table td.rg-wrap, .rg-table th.rg-wrap { white-space: normal; text-align: left; min-width: 220px; }
+.rg-details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+.rg-switch { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; align-self: flex-start; margin-top: var(--cds-gap-md); }
+.rg-seg { font: inherit; font-size: var(--cds-font-size-caption); padding: 6px 14px; border: 0; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.rg-seg + .rg-seg { border-left: 1px solid var(--color-border-line); }
+.rg-seg[aria-pressed="true"] { background: var(--color-panel); color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.rg-mode { display: flex; flex-direction: column; gap: var(--cds-gap-xl); }
+.rg-mode[hidden] { display: none; }
+.rg-intro { display: flex; flex-direction: column; }
+.rg-switches { margin-top: var(--cds-gap-md); display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); }
+.rg-switches .rg-switch { margin-top: 0; }
+.rg-h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-lg) 0 0; }
+.rg-sw-band { height: 10px; border: 0; border-radius: 2px; }
+.rg-sw-band1 { background: color-mix(in srgb, var(--c0) 28%, transparent); }
+.rg-sw-band2 { background: color-mix(in srgb, var(--c0) 12%, transparent); }
+.rg-box { fill: var(--color-panel); stroke: var(--color-border-line); }
+.rg-zoomctl { position: fixed; right: 16px; bottom: 16px; z-index: 10; display: inline-flex; align-items: center; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); overflow: hidden; font-family: var(--font-anthropic-sans); }
+.rg-zoomctl button { font: inherit; font-size: var(--cds-font-size-body); min-width: 36px; padding: 6px 10px; border: 0; background: transparent; color: var(--color-fg); cursor: pointer; }
+.rg-zoomctl button + button, .rg-zoomctl .rg-zoomval + button { border-left: 1px solid var(--color-border-line); }
+.rg-zoomctl button:disabled { opacity: .4; cursor: default; }
+.rg-zoomctl button:hover:not(:disabled) { background: var(--color-bg); }
+.rg-zoomctl .rg-zoomval { min-width: 56px; text-align: center; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; border-left: 1px solid var(--color-border-line); padding: 6px 4px; }
+.rg-zoomctl #rg-zoom-reset { font-size: var(--cds-font-size-caption); }
+/* Tabs */
+.rg-tabs{display:flex;gap:4px;border-bottom:1px solid var(--color-border-line);margin-top:var(--cds-gap-md)}
+.rg-tab{font:inherit;font-size:var(--cds-font-size-body);padding:10px 16px;min-height:44px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--color-fg-muted);cursor:pointer}
+.rg-tab:hover{color:var(--color-fg)}
+.rg-tab[aria-selected="true"]{color:var(--color-fg);border-bottom-color:var(--c0);font-weight:var(--cds-font-weight-medium)}
+.rg-tab:focus-visible{outline:2px solid var(--c0);outline-offset:2px}
+#bt-section{display:contents}
+body:not(.tab-bt) #bt-section{display:none}
+body.tab-bt .rg-mode,body.tab-bt #intro .rg-switches,body.tab-cmp .rg-mode,body.tab-cmp #intro .rg-switches{display:none !important}
+#cmp-section{display:contents}
+body:not(.tab-cmp) #cmp-section{display:none}
+.cmp-best td{background:var(--color-bg);font-weight:var(--cds-font-weight-medium)}
+#cmp-section .rg-table th,#cmp-section .rg-table td{padding:6px 7px}#cmp-section .rg-table th{white-space:normal;vertical-align:bottom}
+.cmp-list{margin:0;padding-left:20px;font-size:var(--cds-font-size-body);line-height:1.55}.cmp-list li{margin:6px 0}
+.rg-tabs{overflow-x:auto}.rg-tab{flex:none}
+/* Signal backtest */
+.bt-bars{display:grid;gap:6px;font-size:var(--cds-font-size-caption)}
+.bt-bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 5.5em 6em;gap:10px;align-items:center;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:4px 6px;border-radius:6px;cursor:pointer;min-height:36px}
+.bt-bar:hover{background:var(--color-bg)}.bt-bar[aria-pressed=true]{background:var(--color-bg);font-weight:var(--cds-font-weight-medium)}
+.bt-track{position:relative;height:14px}.bt-track i{position:absolute;top:0;height:14px;border-radius:2px;background:color-mix(in srgb,var(--c0) 55%,transparent)}
+.bt-bar[aria-pressed=true] .bt-track i{background:var(--c0)}.bt-track b{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--cds-chart-reference)}
+.bt-v{text-align:right;font-variant-numeric:tabular-nums}.bt-h{color:var(--color-fg-muted);text-align:right}
+.bt-rec{color:var(--c1)}.bt-pay{color:var(--c0)}.bt-neg{color:var(--cds-chart-status-critical)}
+#bt-section .rg-chart svg{width:100%}
+#bt-section .rg-switch{flex-wrap:wrap}#bt-section .rg-seg{min-height:36px}
+.bt-lab{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-right:6px;align-self:center}
+.bt-grp{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+#bt-section .rg-card ul{margin:0;padding-left:20px;font-size:var(--cds-font-size-body);line-height:1.55}#bt-section .rg-card li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="rg-zoomctl" role="group" aria-label="Page zoom">
+  <button type="button" id="rg-zoom-out" title="Zoom out (Ctrl/⌘ −)" aria-label="Zoom out">−</button>
+  <span class="rg-zoomval" id="rg-zoom-val" aria-live="polite">100%</span>
+  <button type="button" id="rg-zoom-in" title="Zoom in (Ctrl/⌘ +)" aria-label="Zoom in">+</button>
+  <button type="button" id="rg-zoom-reset" title="Reset zoom (Ctrl/⌘ 0)">Reset</button>
+</div>
+<main class="rg-page">
+<script>
+window.dash = (() => {
+  const DATA = {"3m":{"regression_levels":[{"date":"2026-09-22","actual":-4.14,"fitted":-3.19,"residual":-0.95,"level":-4.14},{"date":"2026-09-23","actual":2.35,"fitted":2.25,"residual":0.1,"level":2.35},{"date":"2026-09-24","actual":3.51,"fitted":0.58,"residual":2.93,"level":3.51},{"date":"2026-09-25","actual":-1.02,"fitted":0.03,"residual":-1.05,"level":-1.02},{"date":"2026-09-28","actual":-1.71,"fitted":-0.36,"residual":-1.35,"level":-1.71},{"date":"2026-09-29","actual":-1.9,"fitted":0.41,"residual":-2.3,"level":-1.9},{"date":"2026-09-30","actual":-3.17,"fitted":-1.36,"residual":-1.82,"level":-3.17},{"date":"2026-10-01","actual":-1.01,"fitted":-3.75,"residual":2.73,"level":-1.01},{"date":"2026-10-02","actual":-3.41,"fitted":-2.61,"residual":-0.8,"level":-3.41},{"date":"2026-10-05","actual":-0.83,"fitted":-2.7,"residual":1.87,"level":-0.83},{"date":"2026-10-06","actual":-2.41,"fitted":-1.84,"residual":-0.57,"level":-2.41},{"date":"2026-10-07","actual":-1.89,"fitted":-1.64,"residual":-0.24,"level":-1.89},{"date":"2026-10-08","actual":-0.88,"fitted":-0.61,"residual":-0.27,"level":-0.88},{"date":"2026-10-09","actual":-1.73,"fitted":-0.13,"residual":-1.6,"level":-1.73},{"date":"2026-10-12","actual":-1.38,"fitted":-0.45,"residual":-0.93,"level":-1.38},{"date":"2026-10-13","actual":-1.12,"fitted":-0.69,"residual":-0.44,"level":-1.12},{"date":"2026-10-14","actual":-1.46,"fitted":-1.81,"residual":0.35,"level":-1.46},{"date":"2026-10-15","actual":-3.16,"fitted":-2.86,"residual":-0.3,"level":-3.16},{"date":"2026-10-16","actual":-2.35,"fitted":-2.96,"residual":0.6,"level":-2.35},{"date":"2026-10-19","actual":-2.27,"fitted":-3.17,"residual":0.9,"level":-2.27},{"date":"2026-10-20","actual":-2.83,"fitted":-2.93,"residual":0.1,"level":-2.83},{"date":"2026-10-21","actual":-1.56,"fitted":-1.81,"residual":0.25,"level":-1.56},{"date":"2026-10-22","actual":-1.86,"fitted":-3.26,"residual":1.4,"level":-1.86},{"date":"2026-10-23","actual":-2.03,"fitted":-1.65,"residual":-0.38,"level":-2.03},{"date":"2026-10-26","actual":-2.03,"fitted":-1.19,"residual":-0.84,"level":-2.03},{"date":"2026-10-27","actual":-0.57,"fitted":-1.64,"residual":1.06,"level":-0.57},{"date":"2026-10-28","actual":-0.63,"fitted":-1.48,"residual":0.85,"level":-0.63},{"date":"2026-10-29","actual":-0.88,"fitted":-2.95,"residual":2.07,"level":-0.88},{"date":"2026-10-30","actual":-3.4,"fitted":-3.75,"residual":0.35,"level":-3.4},{"date":"2026-11-02","actual":-4.09,"fitted":-5.0,"residual":0.91,"level":-4.09},{"date":"2026-11-03","actual":-3.58,"fitted":-4.77,"residual":1.19,"level":-3.58},{"date":"2026-11-04","actual":-4.95,"fitted":-6.5,"residual":1.55,"level":-4.95},{"date":"2026-11-05","actual":-7.15,"fitted":-6.85,"residual":-0.3,"level":-7.15},{"date":"2026-11-06","actual":-5.09,"fitted":-6.44,"residual":1.34,"level":-5.09},{"date":"2026-11-09","actual":-5.34,"fitted":-6.16,"residual":0.82,"level":-5.34},{"date":"2026-11-10","actual":-4.3,"fitted":-3.78,"residual":-0.52,"level":-4.3},{"date":"2026-11-11","actual":-5.78,"fitted":-4.05,"residual":-1.73,"level":-5.78},{"date":"2026-11-12","actual":-3.87,"fitted":-2.12,"residual":-1.74,"level":-3.87},{"date":"2026-11-13","actual":-3.23,"fitted":-3.28,"residual":0.06,"level":-3.23},{"date":"2026-11-16","actual":-3.98,"fitted":-2.96,"residual":-1.01,"level":-3.98},{"date":"2026-11-17","actual":-4.39,"fitted":-3.77,"residual":-0.62,"level":-4.39},{"date":"2026-11-18","actual":-4.43,"fitted":-3.63,"residual":-0.8,"level":-4.43},{"date":"2026-11-19","actual":-3.62,"fitted":-3.21,"residual":-0.41,"level":-3.62},{"date":"2026-11-20","actual":-5.25,"fitted":-6.0,"residual":0.75,"level":-5.25},{"date":"2026-11-23","actual":-5.34,"fitted":-6.28,"residual":0.94,"level":-5.34},{"date":"2026-11-24","actual":-5.92,"fitted":-6.87,"residual":0.95,"level":-5.92},{"date":"2026-11-25","actual":-8.21,"fitted":-8.74,"residual":0.54,"level":-8.21},{"date":"2026-11-26","actual":-8.28,"fitted":-8.36,"residual":0.08,"level":-8.28},{"date":"2026-11-27","actual":-7.26,"fitted":-8.61,"residual":1.35,"level":-7.26},{"date":"2026-11-30","actual":-7.9,"fitted":-9.52,"residual":1.62,"level":-7.9},{"date":"2026-12-01","actual":-7.07,"fitted":-7.31,"residual":0.25,"level":-7.07},{"date":"2026-12-02","actual":-6.56,"fitted":-7.62,"residual":1.06,"level":-6.56},{"date":"2026-12-03","actual":-6.63,"fitted":-8.08,"residual":1.45,"level":-6.63},{"date":"2026-12-04","actual":-7.37,"fitted":-9.31,"residual":1.94,"level":-7.37},{"date":"2026-12-07","actual":-8.69,"fitted":-9.45,"residual":0.76,"level":-8.69},{"date":"2026-12-08","actual":-8.82,"fitted":-10.18,"residual":1.35,"level":-8.82},{"date":"2026-12-09","actual":-10.46,"fitted":-9.74,"residual":-0.73,"level":-10.46},{"date":"2026-12-10","actual":-11.53,"fitted":-10.66,"residual":-0.87,"level":-11.53},{"date":"2026-12-11","actual":-11.78,"fitted":-11.57,"residual":-0.21,"level":-11.78},{"date":"2026-12-14","actual":-12.59,"fitted":-11.91,"residual":-0.68,"level":-12.59},{"date":"2026-12-15","actual":-13.02,"fitted":-11.94,"residual":-1.08,"level":-13.02},{"date":"2026-12-16","actual":-13.82,"fitted":-12.54,"residual":-1.28,"level":-13.82},{"date":"2026-12-17","actual":-12.21,"fitted":-9.75,"residual":-2.46,"level":-12.21},{"date":"2026-12-18","actual":-12.4,"fitted":-10.44,"residual":-1.96,"level":-12.4},{"date":"2026-12-21","actual":-12.29,"fitted":-10.16,"residual":-2.13,"level":-12.29},{"date":"2026-12-22","actual":-11.68,"fitted":-9.57,"residual":-2.12,"level":-11.68}],"coefs_levels":[{"term":"Intercept","coef":-66.0465,"se":4.0107,"t":-16.47,"p":0.0,"t_hac":-12.1,"vif":null,"r2_alone":null,"partial_r2":null,"sd_move_bp":null,"contrib_bp":null},{"term":"1y1y 6s","coef":0.1819,"se":0.0111,"t":16.32,"p":0.0,"t_hac":11.89,"vif":1.29,"r2_alone":0.812,"partial_r2":0.809,"sd_move_bp":2.94,"contrib_bp":-6.17},{"term":"1y1y/2y1y/3y1y 6s (5d avg)","coef":0.5331,"se":0.0719,"t":7.41,"p":0.0,"t_hac":5.76,"vif":1.29,"r2_alone":0.475,"partial_r2":0.466,"sd_move_bp":1.34,"contrib_bp":-0.2}],"fit_levels":[{"r2":0.9,"adj_r2":0.896,"f":282.2,"sigma":1.28,"n":66,"dw":1.17}],"diagnostics_levels":[{"test":"Engle-Granger cointegration p-value (1 lag)","value":0.1535,"reading":"Below 0.05: residual is stationary, so the levels relationship is not spurious"},{"test":"Engle-Granger p-value (lags picked by AIC)","value":0.0006,"reading":"Same test with many lags; weak on short samples. If it disagrees with the 1-lag test, treat cointegration as uncertain"},{"test":"Durbin-Watson","value":1.17,"reading":"Near 2 means no autocorrelation; well below 2 means plain t-stats are overstated (see Newey-West t)"},{"test":"Breusch-Godfrey p-value (5 lags)","value":0.011,"reading":"Below 0.05: serial correlation in residuals"},{"test":"Breusch-Pagan p-value","value":0.0742,"reading":"Below 0.05: heteroskedastic residuals"},{"test":"Jarque-Bera p-value","value":0.5721,"reading":"Below 0.05: residuals not normal, so read the 2-sigma bands with care"},{"test":"Residual AR(1) coefficient","value":0.41,"reading":"Positive and large: residual persists; negative: daily residuals partly reverse the next day"},{"test":"Residual half-life (days)","value":0.8,"reading":"How long a gap to fair value takes to halve; blank when the residual does not persist"},{"test":"Out-of-sample RMSE, last third of window (bp)","value":2.12,"reading":"Compare with the standard error of regression: much higher means the coefficients drift"}],"regression_changes":[{"date":"2026-09-23","actual":6.49,"fitted":3.15,"residual":3.34,"level":2.35},{"date":"2026-09-24","actual":1.15,"fitted":-0.81,"residual":1.96,"level":3.51},{"date":"2026-09-25","actual":-4.53,"fitted":-0.29,"residual":-4.24,"level":-1.02},{"date":"2026-09-28","actual":-0.69,"fitted":-0.42,"residual":-0.26,"level":-1.71},{"date":"2026-09-29","actual":-0.19,"fitted":0.42,"residual":-0.61,"level":-1.9},{"date":"2026-09-30","actual":-1.28,"fitted":-1.22,"residual":-0.06,"level":-3.17},{"date":"2026-10-01","actual":2.16,"fitted":-1.07,"residual":3.23,"level":-1.01},{"date":"2026-10-02","actual":-2.4,"fitted":0.69,"residual":-3.08,"level":-3.41},{"date":"2026-10-05","actual":2.58,"fitted":0.44,"residual":2.14,"level":-0.83},{"date":"2026-10-06","actual":-1.58,"fitted":0.61,"residual":-2.19,"level":-2.41},{"date":"2026-10-07","actual":0.53,"fitted":0.59,"residual":-0.07,"level":-1.89},{"date":"2026-10-08","actual":1.01,"fitted":0.64,"residual":0.37,"level":-0.88},{"date":"2026-10-09","actual":-0.85,"fitted":0.13,"residual":-0.98,"level":-1.73},{"date":"2026-10-12","actual":0.35,"fitted":-0.41,"residual":0.75,"level":-1.38},{"date":"2026-10-13","actual":0.26,"fitted":-0.26,"residual":0.52,"level":-1.12},{"date":"2026-10-14","actual":-0.34,"fitted":-1.11,"residual":0.77,"level":-1.46},{"date":"2026-10-15","actual":-1.7,"fitted":-0.76,"residual":-0.94,"level":-3.16},{"date":"2026-10-16","actual":0.81,"fitted":-0.8,"residual":1.61,"level":-2.35},{"date":"2026-10-19","actual":0.08,"fitted":-0.11,"residual":0.2,"level":-2.27},{"date":"2026-10-20","actual":-0.56,"fitted":0.11,"residual":-0.66,"level":-2.83},{"date":"2026-10-21","actual":1.26,"fitted":0.86,"residual":0.4,"level":-1.56},{"date":"2026-10-22","actual":-0.3,"fitted":-0.7,"residual":0.4,"level":-1.86},{"date":"2026-10-23","actual":-0.17,"fitted":1.52,"residual":-1.69,"level":-2.03},{"date":"2026-10-26","actual":0.0,"fitted":0.13,"residual":-0.13,"level":-2.03},{"date":"2026-10-27","actual":1.45,"fitted":-0.26,"residual":1.71,"level":-0.57},{"date":"2026-10-28","actual":-0.06,"fitted":-0.39,"residual":0.33,"level":-0.63},{"date":"2026-10-29","actual":-0.25,"fitted":-1.04,"residual":0.79,"level":-0.88},{"date":"2026-10-30","actual":-2.52,"fitted":-0.72,"residual":-1.8,"level":-3.4},{"date":"2026-11-02","actual":-0.69,"fitted":-0.87,"residual":0.18,"level":-4.09},{"date":"2026-11-03","actual":0.5,"fitted":0.02,"residual":0.49,"level":-3.58},{"date":"2026-11-04","actual":-1.37,"fitted":-0.79,"residual":-0.57,"level":-4.95},{"date":"2026-11-05","actual":-2.2,"fitted":-0.51,"residual":-1.69,"level":-7.15},{"date":"2026-11-06","actual":2.06,"fitted":0.66,"residual":1.39,"level":-5.09},{"date":"2026-11-09","actual":-0.25,"fitted":-0.01,"residual":-0.24,"level":-5.34},{"date":"2026-11-10","actual":1.04,"fitted":1.3,"residual":-0.26,"level":-4.3},{"date":"2026-11-11","actual":-1.48,"fitted":-0.41,"residual":-1.06,"level":-5.78},{"date":"2026-11-12","actual":1.91,"fitted":1.39,"residual":0.52,"level":-3.87},{"date":"2026-11-13","actual":0.64,"fitted":-1.09,"residual":1.73,"level":-3.23},{"date":"2026-11-16","actual":-0.75,"fitted":0.28,"residual":-1.03,"level":-3.98},{"date":"2026-11-17","actual":-0.41,"fitted":-0.61,"residual":0.19,"level":-4.39},{"date":"2026-11-18","actual":-0.04,"fitted":0.03,"residual":-0.07,"level":-4.43},{"date":"2026-11-19","actual":0.81,"fitted":-0.14,"residual":0.95,"level":-3.62},{"date":"2026-11-20","actual":-1.63,"fitted":-1.7,"residual":0.07,"level":-5.25},{"date":"2026-11-23","actual":-0.09,"fitted":-0.29,"residual":0.2,"level":-5.34},{"date":"2026-11-24","actual":-0.58,"fitted":-0.56,"residual":-0.02,"level":-5.92},{"date":"2026-11-25","actual":-2.29,"fitted":-1.31,"residual":-0.97,"level":-8.21},{"date":"2026-11-26","actual":-0.07,"fitted":0.04,"residual":-0.11,"level":-8.28},{"date":"2026-11-27","actual":1.02,"fitted":-0.25,"residual":1.27,"level":-7.26},{"date":"2026-11-30","actual":-0.64,"fitted":-0.71,"residual":0.07,"level":-7.9},{"date":"2026-12-01","actual":0.83,"fitted":1.09,"residual":-0.25,"level":-7.07},{"date":"2026-12-02","actual":0.51,"fitted":-0.21,"residual":0.71,"level":-6.56},{"date":"2026-12-03","actual":-0.07,"fitted":-0.35,"residual":0.28,"level":-6.63},{"date":"2026-12-04","actual":-0.74,"fitted":-0.76,"residual":0.02,"level":-7.37},{"date":"2026-12-07","actual":-1.32,"fitted":-0.09,"residual":-1.23,"level":-8.69},{"date":"2026-12-08","actual":-0.13,"fitted":-0.42,"residual":0.29,"level":-8.82},{"date":"2026-12-09","actual":-1.64,"fitted":0.25,"residual":-1.89,"level":-10.46},{"date":"2026-12-10","actual":-1.06,"fitted":-0.66,"residual":-0.4,"level":-11.53},{"date":"2026-12-11","actual":-0.25,"fitted":-0.69,"residual":0.44,"level":-11.78},{"date":"2026-12-14","actual":-0.81,"fitted":-0.1,"residual":-0.71,"level":-12.59},{"date":"2026-12-15","actual":-0.43,"fitted":0.01,"residual":-0.44,"level":-13.02},{"date":"2026-12-16","actual":-0.8,"fitted":-0.53,"residual":-0.27,"level":-13.82},{"date":"2026-12-17","actual":1.62,"fitted":1.62,"residual":-0.01,"level":-12.21},{"date":"2026-12-18","actual":-0.2,"fitted":-0.43,"residual":0.23,"level":-12.4},{"date":"2026-12-21","actual":0.12,"fitted":0.04,"residual":0.08,"level":-12.29},{"date":"2026-12-22","actual":0.6,"fitted":0.27,"residual":0.33,"level":-11.68}],"coefs_changes":[{"term":"Intercept","coef":-0.0618,"se":0.1589,"t":-0.39,"p":0.6986,"t_hac":-0.61,"vif":null,"r2_alone":null,"partial_r2":null,"sd_move_bp":null,"contrib_bp":null},{"term":"1y1y 6s","coef":0.0975,"se":0.0246,"t":3.96,"p":0.0002,"t_hac":2.26,"vif":1.0,"r2_alone":0.185,"partial_r2":0.202,"sd_move_bp":0.63,"contrib_bp":-3.31},{"term":"1y1y/2y1y/3y1y 6s (5d avg)","coef":0.5652,"se":0.1828,"t":3.09,"p":0.003,"t_hac":2.76,"vif":1.0,"r2_alone":0.115,"partial_r2":0.134,"sd_move_bp":0.49,"contrib_bp":-0.21}],"fit_changes":[{"r2":0.294,"adj_r2":0.271,"f":12.9,"sigma":1.28,"n":65,"dw":2.46}],"diagnostics_changes":[{"test":"Durbin-Watson","value":2.46,"reading":"Near 2 means no autocorrelation; well below 2 means plain t-stats are overstated (see Newey-West t)"},{"test":"Breusch-Godfrey p-value (5 lags)","value":0.0394,"reading":"Below 0.05: serial correlation in residuals"},{"test":"Breusch-Pagan p-value","value":0.163,"reading":"Below 0.05: heteroskedastic residuals"},{"test":"Jarque-Bera p-value","value":0.0026,"reading":"Below 0.05: residuals not normal, so read the 2-sigma bands with care"},{"test":"Residual AR(1) coefficient","value":-0.29,"reading":"Positive and large: residual persists; negative: daily residuals partly reverse the next day"},{"test":"Residual half-life (days)","value":null,"reading":"How long a gap to fair value takes to halve; blank when the residual does not persist"},{"test":"Out-of-sample RMSE, last third of window (bp)","value":0.68,"reading":"Compare with the standard error of regression: much higher means the coefficients drift"}]},"6m":{"regression_levels":[{"date":"2026-06-22","actual":-15.7,"fitted":-15.76,"residual":0.06,"level":-15.7},{"date":"2026-06-23","actual":-17.4,"fitted":-16.16,"residual":-1.24,"level":-17.4},{"date":"2026-06-24","actual":-16.95,"fitted":-16.53,"residual":-0.42,"level":-16.95},{"date":"2026-06-25","actual":-15.7,"fitted":-16.8,"residual":1.1,"level":-15.7},{"date":"2026-06-26","actual":-16.21,"fitted":-17.01,"residual":0.8,"level":-16.21},{"date":"2026-06-29","actual":-16.32,"fitted":-16.75,"residual":0.42,"level":-16.32},{"date":"2026-06-30","actual":-15.8,"fitted":-16.88,"residual":1.08,"level":-15.8},{"date":"2026-07-01","actual":-14.74,"fitted":-16.8,"residual":2.06,"level":-14.74},{"date":"2026-07-02","actual":-14.11,"fitted":-16.32,"residual":2.21,"level":-14.11},{"date":"2026-07-03","actual":-13.45,"fitted":-15.28,"residual":1.83,"level":-13.45},{"date":"2026-07-06","actual":-13.29,"fitted":-14.84,"residual":1.56,"level":-13.29},{"date":"2026-07-07","actual":-12.24,"fitted":-13.8,"residual":1.57,"level":-12.24},{"date":"2026-07-08","actual":-11.68,"fitted":-11.64,"residual":-0.04,"level":-11.68},{"date":"2026-07-09","actual":-11.97,"fitted":-12.88,"residual":0.91,"level":-11.97},{"date":"2026-07-10","actual":-11.83,"fitted":-12.73,"residual":0.9,"level":-11.83},{"date":"2026-07-13","actual":-11.14,"fitted":-12.08,"residual":0.94,"level":-11.14},{"date":"2026-07-14","actual":-11.93,"fitted":-12.2,"residual":0.28,"level":-11.93},{"date":"2026-07-15","actual":-13.18,"fitted":-12.47,"residual":-0.71,"level":-13.18},{"date":"2026-07-16","actual":-12.8,"fitted":-11.97,"residual":-0.83,"level":-12.8},{"date":"2026-07-17","actual":-11.86,"fitted":-11.86,"residual":0.0,"level":-11.86},{"date":"2026-07-20","actual":-11.32,"fitted":-11.46,"residual":0.13,"level":-11.32},{"date":"2026-07-21","actual":-10.64,"fitted":-11.15,"residual":0.51,"level":-10.64},{"date":"2026-07-22","actual":-10.22,"fitted":-10.53,"residual":0.31,"level":-10.22},{"date":"2026-07-23","actual":-10.07,"fitted":-9.98,"residual":-0.09,"level":-10.07},{"date":"2026-07-24","actual":-10.2,"fitted":-10.93,"residual":0.73,"level":-10.2},{"date":"2026-07-27","actual":-10.91,"fitted":-11.93,"residual":1.02,"level":-10.91},{"date":"2026-07-28","actual":-12.13,"fitted":-12.78,"residual":0.65,"level":-12.13},{"date":"2026-07-29","actual":-10.03,"fitted":-11.61,"residual":1.59,"level":-10.03},{"date":"2026-07-30","actual":-11.09,"fitted":-12.51,"residual":1.42,"level":-11.09},{"date":"2026-07-31","actual":-10.31,"fitted":-11.23,"residual":0.92,"level":-10.31},{"date":"2026-08-03","actual":-11.5,"fitted":-11.88,"residual":0.38,"level":-11.5},{"date":"2026-08-04","actual":-12.82,"fitted":-12.45,"residual":-0.37,"level":-12.82},{"date":"2026-08-05","actual":-12.06,"fitted":-11.71,"residual":-0.35,"level":-12.06},{"date":"2026-08-06","actual":-10.9,"fitted":-10.84,"residual":-0.07,"level":-10.9},{"date":"2026-08-07","actual":-11.04,"fitted":-10.96,"residual":-0.08,"level":-11.04},{"date":"2026-08-10","actual":-10.05,"fitted":-10.19,"residual":0.14,"level":-10.05},{"date":"2026-08-11","actual":-10.23,"fitted":-10.42,"residual":0.19,"level":-10.23},{"date":"2026-08-12","actual":-10.2,"fitted":-10.61,"residual":0.41,"level":-10.2},{"date":"2026-08-13","actual":-10.61,"fitted":-11.0,"residual":0.39,"level":-10.61},{"date":"2026-08-14","actual":-10.31,"fitted":-10.14,"residual":-0.17,"level":-10.31},{"date":"2026-08-17","actual":-10.24,"fitted":-9.95,"residual":-0.3,"level":-10.24},{"date":"2026-08-18","actual":-10.32,"fitted":-9.2,"residual":-1.13,"level":-10.32},{"date":"2026-08-19","actual":-9.22,"fitted":-8.79,"residual":-0.43,"level":-9.22},{"date":"2026-08-20","actual":-9.13,"fitted":-9.03,"residual":-0.1,"level":-9.13},{"date":"2026-08-21","actual":-9.3,"fitted":-9.13,"residual":-0.17,"level":-9.3},{"date":"2026-08-24","actual":-10.63,"fitted":-9.08,"residual":-1.56,"level":-10.63},{"date":"2026-08-25","actual":-10.66,"fitted":-10.16,"residual":-0.5,"level":-10.66},{"date":"2026-08-26","actual":-10.14,"fitted":-9.43,"residual":-0.71,"level":-10.14},{"date":"2026-08-27","actual":-9.4,"fitted":-9.17,"residual":-0.23,"level":-9.4},{"date":"2026-08-28","actual":-8.31,"fitted":-8.28,"residual":-0.04,"level":-8.31},{"date":"2026-08-31","actual":-8.37,"fitted":-7.73,"residual":-0.64,"level":-8.37},{"date":"2026-09-01","actual":-6.74,"fitted":-6.87,"residual":0.13,"level":-6.74},{"date":"2026-09-02","actual":-6.12,"fitted":-6.93,"residual":0.81,"level":-6.12},{"date":"2026-09-03","actual":-6.88,"fitted":-8.04,"residual":1.16,"level":-6.88},{"date":"2026-09-04","actual":-6.7,"fitted":-8.12,"residual":1.42,"level":-6.7},{"date":"2026-09-07","actual":-6.25,"fitted":-6.99,"residual":0.73,"level":-6.25},{"date":"2026-09-08","actual":-4.97,"fitted":-6.72,"residual":1.75,"level":-4.97},{"date":"2026-09-09","actual":-2.95,"fitted":-5.13,"residual":2.18,"level":-2.95},{"date":"2026-09-10","actual":-0.67,"fitted":-2.88,"residual":2.21,"level":-0.67},{"date":"2026-09-11","actual":-2.77,"fitted":-3.84,"residual":1.06,"level":-2.77},{"date":"2026-09-14","actual":-3.8,"fitted":-2.47,"residual":-1.33,"level":-3.8},{"date":"2026-09-15","actual":-1.53,"fitted":-2.73,"residual":1.2,"level":-1.53},{"date":"2026-09-16","actual":-2.85,"fitted":-3.59,"residual":0.74,"level":-2.85},{"date":"2026-09-17","actual":-3.58,"fitted":-3.28,"residual":-0.3,"level":-3.58},{"date":"2026-09-18","actual":-2.01,"fitted":-1.86,"residual":-0.15,"level":-2.01},{"date":"2026-09-21","actual":-4.33,"fitted":-3.9,"residual":-0.43,"level":-4.33},{"date":"2026-09-22","actual":-4.14,"fitted":-3.43,"residual":-0.71,"level":-4.14},{"date":"2026-09-23","actual":2.35,"fitted":0.48,"residual":1.88,"level":2.35},{"date":"2026-09-24","actual":3.51,"fitted":-0.68,"residual":4.19,"level":3.51},{"date":"2026-09-25","actual":-1.02,"fitted":-1.06,"residual":0.04,"level":-1.02},{"date":"2026-09-28","actual":-1.71,"fitted":-1.36,"residual":-0.35,"level":-1.71},{"date":"2026-09-29","actual":-1.9,"fitted":-0.8,"residual":-1.09,"level":-1.9},{"date":"2026-09-30","actual":-3.17,"fitted":-2.09,"residual":-1.08,"level":-3.17},{"date":"2026-10-01","actual":-1.01,"fitted":-3.73,"residual":2.72,"level":-1.01},{"date":"2026-10-02","actual":-3.41,"fitted":-2.9,"residual":-0.51,"level":-3.41},{"date":"2026-10-05","actual":-0.83,"fitted":-2.86,"residual":2.04,"level":-0.83},{"date":"2026-10-06","actual":-2.41,"fitted":-2.21,"residual":-0.2,"level":-2.41},{"date":"2026-10-07","actual":-1.89,"fitted":-1.97,"residual":0.09,"level":-1.89},{"date":"2026-10-08","actual":-0.88,"fitted":-1.21,"residual":0.34,"level":-0.88},{"date":"2026-10-09","actual":-1.73,"fitted":-0.88,"residual":-0.84,"level":-1.73},{"date":"2026-10-12","actual":-1.38,"fitted":-1.14,"residual":-0.24,"level":-1.38},{"date":"2026-10-13","actual":-1.12,"fitted":-1.33,"residual":0.2,"level":-1.12},{"date":"2026-10-14","actual":-1.46,"fitted":-2.2,"residual":0.74,"level":-1.46},{"date":"2026-10-15","actual":-3.16,"fitted":-2.97,"residual":-0.19,"level":-3.16},{"date":"2026-10-16","actual":-2.35,"fitted":-3.17,"residual":0.81,"level":-2.35},{"date":"2026-10-19","actual":-2.27,"fitted":-3.31,"residual":1.04,"level":-2.27},{"date":"2026-10-20","actual":-2.83,"fitted":-3.13,"residual":0.31,"level":-2.83},{"date":"2026-10-21","actual":-1.56,"fitted":-2.28,"residual":0.72,"level":-1.56},{"date":"2026-10-22","actual":-1.86,"fitted":-3.28,"residual":1.42,"level":-1.86},{"date":"2026-10-23","actual":-2.03,"fitted":-2.0,"residual":-0.03,"level":-2.03},{"date":"2026-10-26","actual":-2.03,"fitted":-1.69,"residual":-0.34,"level":-2.03},{"date":"2026-10-27","actual":-0.57,"fitted":-2.0,"residual":1.42,"level":-0.57},{"date":"2026-10-28","actual":-0.63,"fitted":-1.96,"residual":1.33,"level":-0.63},{"date":"2026-10-29","actual":-0.88,"fitted":-3.04,"residual":2.16,"level":-0.88},{"date":"2026-10-30","actual":-3.4,"fitted":-3.65,"residual":0.25,"level":-3.4},{"date":"2026-11-02","actual":-4.09,"fitted":-4.56,"residual":0.47,"level":-4.09},{"date":"2026-11-03","actual":-3.58,"fitted":-4.41,"residual":0.82,"level":-3.58},{"date":"2026-11-04","actual":-4.95,"fitted":-5.59,"residual":0.64,"level":-4.95},{"date":"2026-11-05","actual":-7.15,"fitted":-5.89,"residual":-1.26,"level":-7.15},{"date":"2026-11-06","actual":-5.09,"fitted":-5.5,"residual":0.41,"level":-5.09},{"date":"2026-11-09","actual":-5.34,"fitted":-5.33,"residual":-0.02,"level":-5.34},{"date":"2026-11-10","actual":-4.3,"fitted":-3.62,"residual":-0.68,"level":-4.3},{"date":"2026-11-11","actual":-5.78,"fitted":-3.85,"residual":-1.93,"level":-5.78},{"date":"2026-11-12","actual":-3.87,"fitted":-2.41,"residual":-1.46,"level":-3.87},{"date":"2026-11-13","actual":-3.23,"fitted":-3.31,"residual":0.08,"level":-3.23},{"date":"2026-11-16","actual":-3.98,"fitted":-3.05,"residual":-0.93,"level":-3.98},{"date":"2026-11-17","actual":-4.39,"fitted":-3.64,"residual":-0.75,"level":-4.39},{"date":"2026-11-18","actual":-4.43,"fitted":-3.54,"residual":-0.89,"level":-4.43},{"date":"2026-11-19","actual":-3.62,"fitted":-3.3,"residual":-0.32,"level":-3.62},{"date":"2026-11-20","actual":-5.25,"fitted":-5.3,"residual":0.05,"level":-5.25},{"date":"2026-11-23","actual":-5.34,"fitted":-5.52,"residual":0.18,"level":-5.34},{"date":"2026-11-24","actual":-5.92,"fitted":-5.97,"residual":0.05,"level":-5.92},{"date":"2026-11-25","actual":-8.21,"fitted":-7.34,"residual":-0.87,"level":-8.21},{"date":"2026-11-26","actual":-8.28,"fitted":-7.09,"residual":-1.19,"level":-8.28},{"date":"2026-11-27","actual":-7.26,"fitted":-7.27,"residual":0.01,"level":-7.26},{"date":"2026-11-30","actual":-7.9,"fitted":-7.95,"residual":0.05,"level":-7.9},{"date":"2026-12-01","actual":-7.07,"fitted":-6.39,"residual":-0.68,"level":-7.07},{"date":"2026-12-02","actual":-6.56,"fitted":-6.6,"residual":0.04,"level":-6.56},{"date":"2026-12-03","actual":-6.63,"fitted":-6.94,"residual":0.31,"level":-6.63},{"date":"2026-12-04","actual":-7.37,"fitted":-7.81,"residual":0.45,"level":-7.37},{"date":"2026-12-07","actual":-8.69,"fitted":-7.91,"residual":-0.78,"level":-8.69},{"date":"2026-12-08","actual":-8.82,"fitted":-8.42,"residual":-0.41,"level":-8.82},{"date":"2026-12-09","actual":-10.46,"fitted":-8.09,"residual":-2.37,"level":-10.46},{"date":"2026-12-10","actual":-11.53,"fitted":-8.76,"residual":-2.77,"level":-11.53},{"date":"2026-12-11","actual":-11.78,"fitted":-9.43,"residual":-2.34,"level":-11.78},{"date":"2026-12-14","actual":-12.59,"fitted":-9.65,"residual":-2.94,"level":-12.59},{"date":"2026-12-15","actual":-13.02,"fitted":-9.66,"residual":-3.36,"level":-13.02},{"date":"2026-12-16","actual":-13.82,"fitted":-10.11,"residual":-3.71,"level":-13.82},{"date":"2026-12-17","actual":-12.21,"fitted":-8.09,"residual":-4.11,"level":-12.21},{"date":"2026-12-18","actual":-12.4,"fitted":-8.59,"residual":-3.81,"level":-12.4},{"date":"2026-12-21","actual":-12.29,"fitted":-8.39,"residual":-3.89,"level":-12.29},{"date":"2026-12-22","actual":-11.68,"fitted":-7.97,"residual":-3.71,"level":-11.68}],"coefs_levels":[{"term":"Intercept","coef":-47.6368,"se":2.2156,"t":-21.5,"p":0.0,"t_hac":-15.72,"vif":null,"r2_alone":null,"partial_r2":null,"sd_move_bp":null,"contrib_bp":null},{"term":"1y1y 6s","coef":0.1288,"se":0.006,"t":21.57,"p":0.0,"t_hac":15.3,"vif":1.93,"r2_alone":0.883,"partial_r2":0.783,"sd_move_bp":3.58,"contrib_bp":6.09},{"term":"1y1y/2y1y/3y1y 6s (5d avg)","coef":0.4299,"se":0.0601,"t":7.16,"p":0.0,"t_hac":6.03,"vif":1.93,"r2_alone":0.615,"partial_r2":0.284,"sd_move_bp":1.19,"contrib_bp":1.69}],"fit_levels":[{"r2":0.916,"adj_r2":0.915,"f":706.7,"sigma":1.37,"n":132,"dw":0.59}],"diagnostics_levels":[{"test":"Engle-Granger cointegration p-value (1 lag)","value":0.2278,"reading":"Below 0.05: residual is stationary, so the levels relationship is not spurious"},{"test":"Engle-Granger p-value (lags picked by AIC)","value":0.9763,"reading":"Same test with many lags; weak on short samples. If it disagrees with the 1-lag test, treat cointegration as uncertain"},{"test":"Durbin-Watson","value":0.59,"reading":"Near 2 means no autocorrelation; well below 2 means plain t-stats are overstated (see Newey-West t)"},{"test":"Breusch-Godfrey p-value (5 lags)","value":0.0,"reading":"Below 0.05: serial correlation in residuals"},{"test":"Breusch-Pagan p-value","value":0.1727,"reading":"Below 0.05: heteroskedastic residuals"},{"test":"Jarque-Bera p-value","value":0.0,"reading":"Below 0.05: residuals not normal, so read the 2-sigma bands with care"},{"test":"Residual AR(1) coefficient","value":0.72,"reading":"Positive and large: residual persists; negative: daily residuals partly reverse the next day"},{"test":"Residual half-life (days)","value":2.1,"reading":"How long a gap to fair value takes to halve; blank when the residual does not persist"},{"test":"Out-of-sample RMSE, last third of window (bp)","value":2.0,"reading":"Compare with the standard error of regression: much higher means the coefficients drift"}],"regression_changes":[{"date":"2026-06-23","actual":-1.7,"fitted":-0.36,"residual":-1.34,"level":-17.4},{"date":"2026-06-24","actual":0.45,"fitted":-0.31,"residual":0.76,"level":-16.95},{"date":"2026-06-25","actual":1.25,"fitted":-0.23,"residual":1.48,"level":-15.7},{"date":"2026-06-26","actual":-0.51,"fitted":-0.19,"residual":-0.31,"level":-16.21},{"date":"2026-06-29","actual":-0.12,"fitted":0.18,"residual":-0.3,"level":-16.32},{"date":"2026-06-30","actual":0.52,"fitted":-0.1,"residual":0.63,"level":-15.8},{"date":"2026-07-01","actual":1.06,"fitted":0.06,"residual":0.99,"level":-14.74},{"date":"2026-07-02","actual":0.63,"fitted":0.46,"residual":0.17,"level":-14.11},{"date":"2026-07-03","actual":0.66,"fitted":0.92,"residual":-0.26,"level":-13.45},{"date":"2026-07-06","actual":0.16,"fitted":0.42,"residual":-0.26,"level":-13.29},{"date":"2026-07-07","actual":1.05,"fitted":0.88,"residual":0.16,"level":-12.24},{"date":"2026-07-08","actual":0.56,"fitted":1.81,"residual":-1.25,"level":-11.68},{"date":"2026-07-09","actual":-0.3,"fitted":-1.08,"residual":0.78,"level":-11.97},{"date":"2026-07-10","actual":0.14,"fitted":0.1,"residual":0.04,"level":-11.83},{"date":"2026-07-13","actual":0.69,"fitted":0.37,"residual":0.31,"level":-11.14},{"date":"2026-07-14","actual":-0.78,"fitted":-0.15,"residual":-0.64,"level":-11.93},{"date":"2026-07-15","actual":-1.25,"fitted":-0.28,"residual":-0.97,"level":-13.18},{"date":"2026-07-16","actual":0.38,"fitted":0.39,"residual":-0.02,"level":-12.8},{"date":"2026-07-17","actual":0.95,"fitted":-0.01,"residual":0.96,"level":-11.86},{"date":"2026-07-20","actual":0.53,"fitted":0.4,"residual":0.13,"level":-11.32},{"date":"2026-07-21","actual":0.69,"fitted":0.24,"residual":0.45,"level":-10.64},{"date":"2026-07-22","actual":0.42,"fitted":0.49,"residual":-0.07,"level":-10.22},{"date":"2026-07-23","actual":0.15,"fitted":0.36,"residual":-0.21,"level":-10.07},{"date":"2026-07-24","actual":-0.13,"fitted":-0.77,"residual":0.64,"level":-10.2},{"date":"2026-07-27","actual":-0.71,"fitted":-0.88,"residual":0.17,"level":-10.91},{"date":"2026-07-28","actual":-1.22,"fitted":-0.78,"residual":-0.44,"level":-12.13},{"date":"2026-07-29","actual":2.11,"fitted":0.89,"residual":1.21,"level":-10.03},{"date":"2026-07-30","actual":-1.06,"fitted":-0.71,"residual":-0.36,"level":-11.09},{"date":"2026-07-31","actual":0.78,"fitted":1.05,"residual":-0.27,"level":-10.31},{"date":"2026-08-03","actual":-1.19,"fitted":-0.49,"residual":-0.71,"level":-11.5},{"date":"2026-08-04","actual":-1.32,"fitted":-0.39,"residual":-0.93,"level":-12.82},{"date":"2026-08-05","actual":0.77,"fitted":0.67,"residual":0.1,"level":-12.06},{"date":"2026-08-06","actual":1.15,"fitted":0.72,"residual":0.43,"level":-10.9},{"date":"2026-08-07","actual":-0.14,"fitted":-0.1,"residual":-0.04,"level":-11.04},{"date":"2026-08-10","actual":0.98,"fitted":0.59,"residual":0.4,"level":-10.05},{"date":"2026-08-11","actual":-0.18,"fitted":-0.18,"residual":0.0,"level":-10.23},{"date":"2026-08-12","actual":0.03,"fitted":-0.2,"residual":0.23,"level":-10.2},{"date":"2026-08-13","actual":-0.41,"fitted":-0.33,"residual":-0.08,"level":-10.61},{"date":"2026-08-14","actual":0.3,"fitted":0.7,"residual":-0.4,"level":-10.31},{"date":"2026-08-17","actual":0.07,"fitted":0.19,"residual":-0.13,"level":-10.24},{"date":"2026-08-18","actual":-0.08,"fitted":0.59,"residual":-0.67,"level":-10.32},{"date":"2026-08-19","actual":1.1,"fitted":0.34,"residual":0.76,"level":-9.22},{"date":"2026-08-20","actual":0.09,"fitted":-0.21,"residual":0.3,"level":-9.13},{"date":"2026-08-21","actual":-0.17,"fitted":-0.11,"residual":-0.05,"level":-9.3},{"date":"2026-08-24","actual":-1.33,"fitted":-0.02,"residual":-1.32,"level":-10.63},{"date":"2026-08-25","actual":-0.03,"fitted":-0.92,"residual":0.89,"level":-10.66},{"date":"2026-08-26","actual":0.52,"fitted":0.56,"residual":-0.04,"level":-10.14},{"date":"2026-08-27","actual":0.74,"fitted":0.22,"residual":0.52,"level":-9.4},{"date":"2026-08-28","actual":1.09,"fitted":0.69,"residual":0.39,"level":-8.31},{"date":"2026-08-31","actual":-0.05,"fitted":0.43,"residual":-0.49,"level":-8.37},{"date":"2026-09-01","actual":1.63,"fitted":0.64,"residual":0.99,"level":-6.74},{"date":"2026-09-02","actual":0.62,"fitted":-0.06,"residual":0.68,"level":-6.12},{"date":"2026-09-03","actual":-0.76,"fitted":-1.01,"residual":0.25,"level":-6.88},{"date":"2026-09-04","actual":0.18,"fitted":-0.07,"residual":0.25,"level":-6.7},{"date":"2026-09-07","actual":0.45,"fitted":0.94,"residual":-0.49,"level":-6.25},{"date":"2026-09-08","actual":1.28,"fitted":0.28,"residual":1.0,"level":-4.97},{"date":"2026-09-09","actual":2.02,"fitted":1.3,"residual":0.73,"level":-2.95},{"date":"2026-09-10","actual":2.28,"fitted":1.76,"residual":0.52,"level":-0.67},{"date":"2026-09-11","actual":-2.1,"fitted":-0.84,"residual":-1.27,"level":-2.77},{"date":"2026-09-14","actual":-1.03,"fitted":1.19,"residual":-2.21,"level":-3.8},{"date":"2026-09-15","actual":2.27,"fitted":-0.31,"residual":2.58,"level":-1.53},{"date":"2026-09-16","actual":-1.32,"fitted":-0.76,"residual":-0.56,"level":-2.85},{"date":"2026-09-17","actual":-0.73,"fitted":0.29,"residual":-1.02,"level":-3.58},{"date":"2026-09-18","actual":1.57,"fitted":1.19,"residual":0.38,"level":-2.01},{"date":"2026-09-21","actual":-2.32,"fitted":-1.8,"residual":-0.52,"level":-4.33},{"date":"2026-09-22","actual":0.19,"fitted":0.39,"residual":-0.2,"level":-4.14},{"date":"2026-09-23","actual":6.49,"fitted":3.26,"residual":3.23,"level":2.35},{"date":"2026-09-24","actual":1.15,"fitted":-0.91,"residual":2.07,"level":3.51},{"date":"2026-09-25","actual":-4.53,"fitted":-0.31,"residual":-4.22,"level":-1.02},{"date":"2026-09-28","actual":-0.69,"fitted":-0.31,"residual":-0.37,"level":-1.71},{"date":"2026-09-29","actual":-0.19,"fitted":0.45,"residual":-0.64,"level":-1.9},{"date":"2026-09-30","actual":-1.28,"fitted":-1.14,"residual":-0.14,"level":-3.17},{"date":"2026-10-01","actual":2.16,"fitted":-1.27,"residual":3.43,"level":-1.01},{"date":"2026-10-02","actual":-2.4,"fitted":0.7,"residual":-3.1,"level":-3.41},{"date":"2026-10-05","actual":2.58,"fitted":0.18,"residual":2.4,"level":-0.83},{"date":"2026-10-06","actual":-1.58,"fitted":0.57,"residual":-2.16,"level":-2.41},{"date":"2026-10-07","actual":0.53,"fitted":0.35,"residual":0.17,"level":-1.89},{"date":"2026-10-08","actual":1.01,"fitted":0.65,"residual":0.36,"level":-0.88},{"date":"2026-10-09","actual":-0.85,"fitted":0.23,"residual":-1.08,"level":-1.73},{"date":"2026-10-12","actual":0.35,"fitted":-0.29,"residual":0.63,"level":-1.38},{"date":"2026-10-13","actual":0.26,"fitted":-0.19,"residual":0.45,"level":-1.12},{"date":"2026-10-14","actual":-0.34,"fitted":-0.87,"residual":0.54,"level":-1.46},{"date":"2026-10-15","actual":-1.7,"fitted":-0.69,"residual":-1.01,"level":-3.16},{"date":"2026-10-16","actual":0.81,"fitted":-0.4,"residual":1.2,"level":-2.35},{"date":"2026-10-19","actual":0.08,"fitted":-0.12,"residual":0.2,"level":-2.27},{"date":"2026-10-20","actual":-0.56,"fitted":0.14,"residual":-0.69,"level":-2.83},{"date":"2026-10-21","actual":1.26,"fitted":0.78,"residual":0.49,"level":-1.56},{"date":"2026-10-22","actual":-0.3,"fitted":-0.79,"residual":0.49,"level":-1.86},{"date":"2026-10-23","actual":-0.17,"fitted":1.25,"residual":-1.42,"level":-2.03},{"date":"2026-10-26","actual":0.0,"fitted":0.22,"residual":-0.22,"level":-2.03},{"date":"2026-10-27","actual":1.45,"fitted":-0.26,"residual":1.71,"level":-0.57},{"date":"2026-10-28","actual":-0.06,"fitted":-0.12,"residual":0.06,"level":-0.63},{"date":"2026-10-29","actual":-0.25,"fitted":-0.96,"residual":0.71,"level":-0.88},{"date":"2026-10-30","actual":-2.52,"fitted":-0.59,"residual":-1.93,"level":-3.4},{"date":"2026-11-02","actual":-0.69,"fitted":-0.81,"residual":0.12,"level":-4.09},{"date":"2026-11-03","actual":0.5,"fitted":0.09,"residual":0.41,"level":-3.58},{"date":"2026-11-04","actual":-1.37,"fitted":-0.93,"residual":-0.44,"level":-4.95},{"date":"2026-11-05","actual":-2.2,"fitted":-0.34,"residual":-1.86,"level":-7.15},{"date":"2026-11-06","actual":2.06,"fitted":0.45,"residual":1.6,"level":-5.09},{"date":"2026-11-09","actual":-0.25,"fitted":0.09,"residual":-0.34,"level":-5.34},{"date":"2026-11-10","actual":1.04,"fitted":1.4,"residual":-0.36,"level":-4.3},{"date":"2026-11-11","actual":-1.48,"fitted":-0.27,"residual":-1.2,"level":-5.78},{"date":"2026-11-12","actual":1.91,"fitted":1.29,"residual":0.63,"level":-3.87},{"date":"2026-11-13","actual":0.64,"fitted":-0.88,"residual":1.52,"level":-3.23},{"date":"2026-11-16","actual":-0.75,"fitted":0.24,"residual":-0.99,"level":-3.98},{"date":"2026-11-17","actual":-0.41,"fitted":-0.54,"residual":0.12,"level":-4.39},{"date":"2026-11-18","actual":-0.04,"fitted":0.07,"residual":-0.11,"level":-4.43},{"date":"2026-11-19","actual":0.81,"fitted":0.08,"residual":0.73,"level":-3.62},{"date":"2026-11-20","actual":-1.63,"fitted":-1.7,"residual":0.07,"level":-5.25},{"date":"2026-11-23","actual":-0.09,"fitted":-0.22,"residual":0.13,"level":-5.34},{"date":"2026-11-24","actual":-0.58,"fitted":-0.45,"residual":-0.13,"level":-5.92},{"date":"2026-11-25","actual":-2.29,"fitted":-1.22,"residual":-1.07,"level":-8.21},{"date":"2026-11-26","actual":-0.07,"fitted":0.15,"residual":-0.23,"level":-8.28},{"date":"2026-11-27","actual":1.02,"fitted":-0.19,"residual":1.21,"level":-7.26},{"date":"2026-11-30","actual":-0.64,"fitted":-0.62,"residual":-0.02,"level":-7.9},{"date":"2026-12-01","actual":0.83,"fitted":1.24,"residual":-0.4,"level":-7.07},{"date":"2026-12-02","actual":0.51,"fitted":-0.19,"residual":0.69,"level":-6.56},{"date":"2026-12-03","actual":-0.07,"fitted":-0.31,"residual":0.24,"level":-6.63},{"date":"2026-12-04","actual":-0.74,"fitted":-0.75,"residual":0.01,"level":-7.37},{"date":"2026-12-07","actual":-1.32,"fitted":-0.08,"residual":-1.24,"level":-8.69},{"date":"2026-12-08","actual":-0.13,"fitted":-0.43,"residual":0.29,"level":-8.82},{"date":"2026-12-09","actual":-1.64,"fitted":0.27,"residual":-1.91,"level":-10.46},{"date":"2026-12-10","actual":-1.06,"fitted":-0.6,"residual":-0.46,"level":-11.53},{"date":"2026-12-11","actual":-0.25,"fitted":-0.61,"residual":0.37,"level":-11.78},{"date":"2026-12-14","actual":-0.81,"fitted":-0.15,"residual":-0.66,"level":-12.59},{"date":"2026-12-15","actual":-0.43,"fitted":0.0,"residual":-0.44,"level":-13.02},{"date":"2026-12-16","actual":-0.8,"fitted":-0.43,"residual":-0.37,"level":-13.82},{"date":"2026-12-17","actual":1.62,"fitted":1.68,"residual":-0.07,"level":-12.21},{"date":"2026-12-18","actual":-0.2,"fitted":-0.42,"residual":0.22,"level":-12.4},{"date":"2026-12-21","actual":0.12,"fitted":0.12,"residual":-0.01,"level":-12.29},{"date":"2026-12-22","actual":0.6,"fitted":0.33,"residual":0.27,"level":-11.68}],"coefs_changes":[{"term":"Intercept","coef":-0.0204,"se":0.0917,"t":-0.22,"p":0.824,"t_hac":-0.39,"vif":null,"r2_alone":null,"partial_r2":null,"sd_move_bp":null,"contrib_bp":null},{"term":"1y1y 6s","coef":0.1051,"se":0.0146,"t":7.18,"p":0.0,"t_hac":4.3,"vif":1.0,"r2_alone":0.274,"partial_r2":0.287,"sd_move_bp":0.66,"contrib_bp":4.97},{"term":"1y1y/2y1y/3y1y 6s (5d avg)","coef":0.4382,"se":0.1239,"t":3.54,"p":0.0006,"t_hac":2.85,"vif":1.0,"r2_alone":0.073,"partial_r2":0.089,"sd_move_bp":0.33,"contrib_bp":1.73}],"fit_changes":[{"r2":0.339,"adj_r2":0.329,"f":32.8,"sigma":1.05,"n":131,"dw":2.54}],"diagnostics_changes":[{"test":"Durbin-Watson","value":2.54,"reading":"Near 2 means no autocorrelation; well below 2 means plain t-stats are overstated (see Newey-West t)"},{"test":"Breusch-Godfrey p-value (5 lags)","value":0.0003,"reading":"Below 0.05: serial correlation in residuals"},{"test":"Breusch-Pagan p-value","value":0.1476,"reading":"Below 0.05: heteroskedastic residuals"},{"test":"Jarque-Bera p-value","value":0.0,"reading":"Below 0.05: residuals not normal, so read the 2-sigma bands with care"},{"test":"Residual AR(1) coefficient","value":-0.28,"reading":"Positive and large: residual persists; negative: daily residuals partly reverse the next day"},{"test":"Residual half-life (days)","value":null,"reading":"How long a gap to fair value takes to halve; blank when the residual does not persist"},{"test":"Out-of-sample RMSE, last third of window (bp)","value":0.86,"reading":"Compare with the standard error of regression: much higher means the coefficients drift"}]}};
+  const COMPARE = {"end":"2026-12-22","start6":"2026-06-22","start3":"2026-09-22","oos_from":"2026-09-15","oos_n":71,"best":"F+A5","specs":[{"id":"F","name":"1y1y 6s","k":1,"lev3m":{"r2":0.812,"sigma":1.74,"b":[0.221],"nw":[7.4],"vif":1.0,"n":66,"eg":0.27,"hl":1.3,"fair":-8.77,"resid":-2.92,"z":-1.68},"chg3m":{"r2":0.185,"sigma":1.36,"b":[0.099],"nw":[2.0],"vif":1.0,"n":65},"lev6m":{"r2":0.883,"sigma":1.61,"b":[0.159],"nw":[18.8],"vif":1.0,"n":132,"eg":0.25,"hl":2.6,"fair":-7.5,"resid":-4.18,"z":-2.6},"chg6m":{"r2":0.274,"sigma":1.09,"b":[0.107],"nw":[3.9],"vif":1.0,"n":131},"oos":{"roll":1.81,"expand":1.98,"chg":1.37,"z":-1.76,"resid":-2.93,"n":71},"stab":0.12,"flips":0,"asked":true,"ranks":[3.3,1.0,4.5,2.0,4.0,5.0],"score":3.31},{"id":"F+A5","name":"1y1y 6s + 1y1y/2y1y/3y1y (5d avg)","k":2,"lev3m":{"r2":0.9,"sigma":1.28,"b":[0.182,0.533],"nw":[11.9,5.8],"vif":1.29,"n":66,"eg":0.15,"hl":0.8,"fair":-9.57,"resid":-2.12,"z":-1.65},"chg3m":{"r2":0.294,"sigma":1.28,"b":[0.097,0.565],"nw":[2.3,2.8],"vif":1.0,"n":65},"lev6m":{"r2":0.916,"sigma":1.37,"b":[0.129,0.43],"nw":[15.3,6.0],"vif":1.93,"n":132,"eg":0.23,"hl":2.1,"fair":-7.97,"resid":-3.71,"z":-2.72},"chg6m":{"r2":0.339,"sigma":1.05,"b":[0.105,0.438],"nw":[4.3,2.8],"vif":1.0,"n":131},"oos":{"roll":1.3,"expand":1.66,"chg":1.32,"z":-1.74,"resid":-2.22,"n":71},"stab":0.2,"flips":0,"asked":false,"ranks":[1.2,2.0,12.0,1.0,2.0,3.0],"score":3.53},{"id":"F+A","name":"1y1y 6s + 1y1y/2y1y/3y1y","k":2,"lev3m":{"r2":0.857,"sigma":1.53,"b":[0.202,0.253],"nw":[8.0,4.4],"vif":1.14,"n":66,"eg":0.43,"hl":0.7,"fair":-8.49,"resid":-3.19,"z":-2.09},"chg3m":{"r2":0.246,"sigma":1.32,"b":[0.095,0.09],"nw":[2.1,2.3],"vif":1.01,"n":65},"lev6m":{"r2":0.901,"sigma":1.49,"b":[0.145,0.211],"nw":[18.5,4.3],"vif":1.35,"n":132,"eg":0.33,"hl":1.7,"fair":-7.21,"resid":-4.47,"z":-3.01},"chg6m":{"r2":0.292,"sigma":1.08,"b":[0.107,0.047],"nw":[4.2,1.2],"vif":1.0,"n":131},"oos":{"roll":1.59,"expand":1.81,"chg":1.38,"z":-2.21,"resid":-3.21,"n":71},"stab":0.33,"flips":0,"asked":true,"ranks":[2.7,6.0,10.0,3.0,7.0,1.0],"score":4.94},{"id":"Er+A5","name":"ECB 6s, roll-adjusted + 1y1y/2y1y/3y1y (5d avg)","k":2,"lev3m":{"r2":0.852,"sigma":1.55,"b":[0.294,0.656],"nw":[8.9,6.4],"vif":1.2,"n":66,"eg":0.03,"hl":0.8,"fair":-10.09,"resid":-1.59,"z":-1.02},"chg3m":{"r2":0.137,"sigma":1.41,"b":[0.057,0.609],"nw":[0.7,2.6],"vif":1.01,"n":65},"lev6m":{"r2":0.854,"sigma":1.81,"b":[0.137,0.583],"nw":[7.8,4.8],"vif":1.81,"n":132,"eg":0.33,"hl":3.3,"fair":-7.52,"resid":-4.16,"z":-2.3},"chg6m":{"r2":0.212,"sigma":1.14,"b":[0.105,0.541],"nw":[2.9,3.2],"vif":1.01,"n":131},"oos":{"roll":1.68,"expand":2.25,"chg":1.46,"z":-1.1,"resid":-1.7,"n":71},"stab":0.25,"flips":0,"asked":false,"ranks":[5.0,5.0,11.0,7.0,1.0,7.0],"score":6.0},{"id":"Er","name":"ECB 6s, roll-adjusted","k":1,"lev3m":{"r2":0.709,"sigma":2.16,"b":[0.368],"nw":[5.8],"vif":1.0,"n":66,"eg":0.17,"hl":1.2,"fair":-9.11,"resid":-2.57,"z":-1.19},"chg3m":{"r2":0.012,"sigma":1.5,"b":[0.043],"nw":[0.5],"vif":1.0,"n":65},"lev6m":{"r2":0.789,"sigma":2.16,"b":[0.184],"nw":[14.2],"vif":1.0,"n":132,"eg":0.31,"hl":4.0,"fair":-6.67,"resid":-5.01,"z":-2.32},"chg6m":{"r2":0.115,"sigma":1.21,"b":[0.095],"nw":[2.4],"vif":1.0,"n":131},"oos":{"roll":2.24,"expand":2.67,"chg":1.53,"z":-1.23,"resid":-2.62,"n":71},"stab":0.23,"flips":0,"asked":false,"ranks":[7.7,4.0,4.5,9.0,3.0,9.0],"score":6.19},{"id":"E+A","name":"ECB 6s + 1y1y/2y1y/3y1y","k":2,"lev3m":{"r2":0.787,"sigma":1.86,"b":[0.175,0.274],"nw":[7.1,4.6],"vif":1.14,"n":66,"eg":0.61,"hl":1.3,"fair":-8.83,"resid":-2.85,"z":-1.53},"chg3m":{"r2":0.099,"sigma":1.44,"b":[0.047,0.106],"nw":[0.8,2.4],"vif":1.01,"n":65},"lev6m":{"r2":0.732,"sigma":2.45,"b":[0.184,0.575],"nw":[8.7,5.1],"vif":1.08,"n":132,"eg":0.08,"hl":1.4,"fair":-10.23,"resid":-1.45,"z":-0.59},"chg6m":{"r2":0.144,"sigma":1.19,"b":[0.087,0.069],"nw":[2.9,1.8],"vif":1.04,"n":131},"oos":{"roll":2.35,"expand":2.78,"chg":1.5,"z":-1.6,"resid":-2.95,"n":71},"stab":0.39,"flips":0,"asked":true,"ranks":[7.7,7.5,9.0,6.0,6.0,2.0],"score":6.36},{"id":"F+B5","name":"1y1y 6s + 2y1y/3y1y/4y1y (5d avg)","k":2,"lev3m":{"r2":0.814,"sigma":1.74,"b":[0.221,-0.086],"nw":[7.3,-1.0],"vif":1.0,"n":66,"eg":0.47,"hl":1.3,"fair":-8.75,"resid":-2.93,"z":-1.68},"chg3m":{"r2":0.301,"sigma":1.27,"b":[0.081,-0.459],"nw":[1.8,-2.8],"vif":1.05,"n":65},"lev6m":{"r2":0.884,"sigma":1.61,"b":[0.159,-0.071],"nw":[18.3,-0.9],"vif":1.01,"n":132,"eg":0.48,"hl":2.6,"fair":-7.51,"resid":-4.17,"z":-2.59},"chg6m":{"r2":0.337,"sigma":1.05,"b":[0.101,-0.334],"nw":[4.0,-3.2],"vif":1.01,"n":131},"oos":{"roll":1.82,"expand":1.99,"chg":1.32,"z":-1.77,"resid":-2.93,"n":71},"stab":1.24,"flips":10,"asked":false,"ranks":[3.5,11.0,4.5,4.5,11.0,5.0],"score":6.58},{"id":"E","name":"ECB 6s","k":1,"lev3m":{"r2":0.734,"sigma":2.06,"b":[0.195],"nw":[6.6],"vif":1.0,"n":66,"eg":0.4,"hl":1.7,"fair":-9.19,"resid":-2.49,"z":-1.21},"chg3m":{"r2":0.014,"sigma":1.5,"b":[0.039],"nw":[0.6],"vif":1.0,"n":65},"lev6m":{"r2":0.564,"sigma":3.11,"b":[0.216],"nw":[8.4],"vif":1.0,"n":132,"eg":0.13,"hl":5.5,"fair":-11.65,"resid":-0.03,"z":-0.01},"chg6m":{"r2":0.11,"sigma":1.21,"b":[0.079],"nw":[2.7],"vif":1.0,"n":131},"oos":{"roll":2.89,"expand":3.61,"chg":1.52,"z":-1.27,"resid":-2.58,"n":71},"stab":0.21,"flips":0,"asked":true,"ranks":[8.7,3.0,4.5,8.0,5.0,11.0],"score":6.69},{"id":"A","name":"1y1y/2y1y/3y1y","k":1,"lev3m":{"r2":0.265,"sigma":3.43,"b":[0.577],"nw":[3.4],"vif":1.0,"n":66,"eg":0.76,"hl":2.5,"fair":-5.06,"resid":-6.62,"z":-1.93},"chg3m":{"r2":0.078,"sigma":1.45,"b":[0.101],"nw":[2.3],"vif":1.0,"n":65},"lev6m":{"r2":0.353,"sigma":3.79,"b":[0.803],"nw":[6.1],"vif":1.0,"n":132,"eg":0.12,"hl":1.9,"fair":-6.37,"resid":-5.31,"z":-1.4},"chg6m":{"r2":0.013,"sigma":1.27,"b":[0.042],"nw":[0.9],"vif":1.0,"n":131},"oos":{"roll":4.72,"expand":4.37,"chg":1.54,"z":-1.99,"resid":-6.61,"n":71},"stab":0.39,"flips":0,"asked":true,"ranks":[10.7,7.5,4.5,4.5,9.0,8.0],"score":7.36},{"id":"F+B","name":"1y1y 6s + 2y1y/3y1y/4y1y","k":2,"lev3m":{"r2":0.812,"sigma":1.75,"b":[0.221,0.004],"nw":[7.4,0.1],"vif":1.0,"n":66,"eg":0.47,"hl":1.3,"fair":-8.77,"resid":-2.91,"z":-1.66},"chg3m":{"r2":0.186,"sigma":1.37,"b":[0.102,0.007],"nw":[1.9,0.2],"vif":1.15,"n":65},"lev6m":{"r2":0.883,"sigma":1.62,"b":[0.158,0.013],"nw":[18.8,0.5],"vif":1.0,"n":132,"eg":0.45,"hl":2.6,"fair":-7.51,"resid":-4.17,"z":-2.58},"chg6m":{"r2":0.274,"sigma":1.1,"b":[0.107,0.001],"nw":[3.9,0.0],"vif":1.05,"n":131},"oos":{"roll":1.83,"expand":2.0,"chg":1.4,"z":-1.76,"resid":-2.95,"n":71},"stab":0.89,"flips":8,"asked":true,"ranks":[5.3,9.0,4.5,12.0,10.0,5.0],"score":7.64},{"id":"E+B","name":"ECB 6s + 2y1y/3y1y/4y1y","k":2,"lev3m":{"r2":0.743,"sigma":2.05,"b":[0.197,-0.089],"nw":[6.8,-2.0],"vif":1.01,"n":66,"eg":0.53,"hl":1.4,"fair":-9.15,"resid":-2.53,"z":-1.24},"chg3m":{"r2":0.024,"sigma":1.5,"b":[0.031,-0.025],"nw":[0.5,-0.8],"vif":1.07,"n":65},"lev6m":{"r2":0.564,"sigma":3.12,"b":[0.216,-0.009],"nw":[8.3,-0.1],"vif":1.0,"n":132,"eg":0.27,"hl":5.5,"fair":-11.64,"resid":-0.04,"z":-0.01},"chg6m":{"r2":0.114,"sigma":1.21,"b":[0.076,-0.015],"nw":[2.8,-0.6],"vif":1.02,"n":131},"oos":{"roll":2.9,"expand":3.65,"chg":1.55,"z":-1.29,"resid":-2.59,"n":71},"stab":93.92,"flips":31,"asked":true,"ranks":[10.5,12.0,4.5,10.5,8.0,10.0],"score":9.25},{"id":"B","name":"2y1y/3y1y/4y1y","k":1,"lev3m":{"r2":0.0,"sigma":4.0,"b":[0.011],"nw":[0.1],"vif":1.0,"n":66,"eg":0.87,"hl":13.3,"fair":-4.93,"resid":-6.75,"z":-1.69},"chg3m":{"r2":0.016,"sigma":1.49,"b":[-0.031],"nw":[-0.8],"vif":1.0,"n":65},"lev6m":{"r2":0.002,"sigma":4.7,"b":[0.06],"nw":[0.5],"vif":1.0,"n":132,"eg":0.49,"hl":13.5,"fair":-7.53,"resid":-4.15,"z":-0.88},"chg6m":{"r2":0.011,"sigma":1.28,"b":[-0.026],"nw":[-0.9],"vif":1.0,"n":131},"oos":{"roll":5.62,"expand":5.85,"chg":1.55,"z":-1.71,"resid":-6.62,"n":71},"stab":1.1,"flips":15,"asked":true,"ranks":[11.8,10.0,4.5,10.5,12.0,12.0],"score":10.14}],"overlap":{"load":[-0.197,-0.191,0.292,0.282,0.273,-0.459],"pairs":[{"id":"F+A","name":"1y1y 6s + 1y1y/2y1y/3y1y","corr":0.51,"corr_chg":-0.03,"vif":1.35,"f_alone":0.159,"f_joint":0.145,"f_orth":0.159,"a_alone":0.803,"a_joint":0.211,"a_orth":0.211,"a_chg":0.047,"r2_f":0.883,"r2_add":0.018,"mech":[-0.13,0.06],"mech_r2":-1.97,"strip":[0.276,0.15]},{"id":"F+B","name":"1y1y 6s + 2y1y/3y1y/4y1y","corr":0.04,"corr_chg":-0.21,"vif":1.0,"f_alone":0.159,"f_joint":0.158,"f_orth":0.159,"a_alone":0.06,"a_joint":0.013,"a_orth":0.013,"a_chg":0.001,"r2_f":0.883,"r2_add":0.0,"mech":[-0.191,-0.0],"mech_r2":-3.4,"strip":[0.349,0.013]},{"id":"E+A","name":"ECB 6s + 1y1y/2y1y/3y1y","corr":0.26,"corr_chg":-0.2,"vif":1.08,"f_alone":0.216,"f_joint":0.184,"f_orth":0.216,"a_alone":0.803,"a_joint":0.575,"a_orth":0.575,"a_chg":0.069,"r2_f":0.564,"r2_add":0.168},{"id":"E+B","name":"ECB 6s + 2y1y/3y1y/4y1y","corr":0.07,"corr_chg":-0.14,"vif":1.0,"f_alone":0.216,"f_joint":0.216,"f_orth":0.216,"a_alone":0.06,"a_joint":-0.009,"a_orth":-0.009,"a_chg":-0.015,"r2_f":0.564,"r2_add":0.0},{"id":"F+A5","name":"1y1y 6s + 1y1y/2y1y/3y1y (5d avg)","corr":0.69,"corr_chg":0.03,"vif":1.93,"f_alone":0.159,"f_joint":0.129,"f_orth":0.159,"a_alone":1.33,"a_joint":0.43,"a_orth":0.43,"a_chg":0.438,"r2_f":0.883,"r2_add":0.033,"mech":[-0.13,0.06],"mech_r2":-1.96,"strip":[0.259,0.37]}]},"tests":{"dm_vs_F":3.4,"dm_vs_raw":2.8,"dm_raw_vs_F":3.3,"dm_chg":1.2,"revert":-0.53,"revert_t":-4.0,"revert2":-0.13,"revert2_t":-0.7,"zero_chg":1.5,"ac":{"y":-0.1,"F":-0.16,"A":-0.59,"B":-0.66,"E":-0.02},"smooth":[{"k":1,"roll":1.59},{"k":2,"roll":1.4},{"k":3,"roll":1.35},{"k":5,"roll":1.3},{"k":7,"roll":1.3},{"k":10,"roll":1.3}],"trades":[{"k":1.5,"n":6,"won":4,"pnl":5.2,"open":true},{"k":2,"n":5,"won":3,"pnl":5.2,"open":true}],"below":10}};
+  const calcs = {}, draws = {};
+  const params = {model: 'levels', window: '6m'};
+  const colors = ['var(--c0)', 'var(--c1)', 'var(--c2)'];
+  function data(id) {
+    const W = DATA[params.window];
+    if (id in W) return {status: 'ok', data: W[id]};
+    if (calcs[id]) return {status: 'ok', data: calcs[id].fn(...calcs[id].inputs.map((i) => W[i]))};
+    return {status: 'missing', data: []};
+  }
+  function run() {
+    for (const [name, fn] of Object.entries(draws)) {
+      document.querySelectorAll(`[data-draw="${name}"]`).forEach((el) => { if (!el.closest('[hidden]')) fn(el); });
+    }
+  }
+  let t;
+  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(run, 120); });
+  return {
+    data, colors, run, raw: DATA, compare: COMPARE,
+    calc: (id, o) => { calcs[id] = o; },
+    draw: (name, fn) => { draws[name] = fn; },
+    params: () => ({...params}),
+    setParams: (p) => { Object.assign(params, p); run(); },
+  };
+})();
+</script>
+<div class="rg">
+  <header class="rg-intro" id="intro">
+    <h1 class="rg-title">2s5s10s 6s regression model</h1>
+    <div class="rg-tabs" role="tablist" aria-label="Page sections">
+      <button type="button" class="rg-tab" role="tab" id="tab-model" data-tab="model" aria-selected="true">Regression model</button>
+      <button type="button" class="rg-tab" role="tab" id="tab-backtest" data-tab="backtest" aria-selected="false">Signal backtest</button>
+      <button type="button" class="rg-tab" role="tab" id="tab-comparison" data-tab="comparison" aria-selected="false">Model comparison</button>
+    </div>
+    <div class="rg-switches">
+    <div class="rg-switch" role="group" aria-label="Run the regression on">
+      <button type="button" class="rg-seg" data-set="levels" aria-pressed="true">Levels (values)</button>
+      <button type="button" class="rg-seg" data-set="changes" aria-pressed="false">Daily changes</button>
+    </div>
+      <div class="rg-switch" role="group" aria-label="Estimation window">
+      <button type="button" class="rg-seg" data-win="3m" aria-pressed="false">3 months</button>
+      <button type="button" class="rg-seg" data-win="6m" aria-pressed="true">6 months</button>
+    </div>
+    </div>
+  </header>
+
+  <div class="rg-mode" data-mode="levels" id="mode-levels">
+  <p class="rg-lede" id="summary-levels">On <b data-draw="l-date" data-mode="levels" data-source="regression_levels" data-field="date">—</b>, 2s5s10s 6s is at <b data-draw="l-act" data-mode="levels" data-source="regression_levels" data-field="actual">—</b> bp against a model fair value of <b data-draw="l-fair" data-mode="levels" data-source="regression_levels" data-field="fitted">—</b> bp. That is a residual of <b data-draw="l-res" data-mode="levels" data-source="regression_levels" data-field="residual">—</b> bp, or <b data-draw="l-z" data-mode="levels" data-source="latest_z_levels">—</b> standard deviations from the residual mean, so the fly is trading <b data-draw="l-verdict" data-mode="levels">—</b>.</p>
+
+  <section class="rg-card" id="chart-2s5s10s-levels">
+    <h2 class="rg-h2">1. 2s5s10s 6s over the last <span class="rg-w" data-w3="3 months" data-w6="6 months">6 months</span></h2>
+    <div class="rg-chart" data-draw="ychart" data-mode="levels" data-source="regression_levels"></div>
+  </section>
+
+  <section class="rg-card" id="chart-regression-levels">
+    <h2 class="rg-h2">2. Regression on levels: actual 2s5s10s 6s vs model fitted value</h2>
+    <p class="rg-eq" id="equation-levels">2s5s10s 6s = <b data-draw="eq" data-mode="levels" data-term="Intercept" data-source="coefs_levels" data-field="coef" data-where="term=Intercept">—</b> + <b data-draw="eq" data-mode="levels" data-term="1y1y 6s" data-source="coefs_levels" data-field="coef" data-where="term=1y1y 6s">—</b> × 1y1y 6s + <b data-draw="eq" data-mode="levels" data-term="1y1y/2y1y/3y1y 6s (5d avg)" data-source="coefs_levels" data-field="coef" data-where="term=1y1y/2y1y/3y1y 6s (5d avg)">—</b> × 1y1y/2y1y/3y1y 6s (5d avg)</p>
+    <div class="rg-legend">
+      <span><i class="rg-sw rg-sw-dot" data-c="0"></i>Daily observation</span>
+      <span><i class="rg-sw" data-c="1"></i>Regression line</span>
+      <span><i class="rg-sw rg-sw-dot" data-c="2"></i><span data-latest></span></span>
+    </div>
+    <div class="rg-chart" data-draw="scatter" data-mode="levels" data-source="regression_levels"></div>
+    <div class="rg-tiles" id="fit-stats-levels"><div class="rg-tile"><div class="rg-tile-k">R²</div><div class="rg-tile-v" data-draw="tile" data-mode="levels" data-f="r2" data-source="fit_levels" data-field="r2">—</div></div><div class="rg-tile"><div class="rg-tile-k">Adjusted R²</div><div class="rg-tile-v" data-draw="tile" data-mode="levels" data-f="adj_r2" data-source="fit_levels" data-field="adj_r2">—</div></div><div class="rg-tile"><div class="rg-tile-k">Std error of regression (bp)</div><div class="rg-tile-v" data-draw="tile" data-mode="levels" data-f="sigma" data-source="fit_levels" data-field="sigma">—</div></div><div class="rg-tile"><div class="rg-tile-k">F-statistic</div><div class="rg-tile-v" data-draw="tile" data-mode="levels" data-f="f" data-source="fit_levels" data-field="f">—</div></div><div class="rg-tile"><div class="rg-tile-k">Observations</div><div class="rg-tile-v" data-draw="tile" data-mode="levels" data-f="n" data-source="fit_levels" data-field="n">—</div></div><div class="rg-tile"><div class="rg-tile-k">Durbin-Watson</div><div class="rg-tile-v" data-draw="tile" data-mode="levels" data-f="dw" data-source="fit_levels" data-field="dw">—</div></div></div>
+    <div class="rg-tablewrap" id="coefficients-levels">
+      <table class="rg-table" data-source="coefs_levels" data-row-key="term">
+        <thead><tr><th data-field="term">Variable</th><th data-field="coef">Coefficient</th><th data-field="se">Std error</th><th data-field="t">t-stat</th><th data-field="p">p-value</th><th data-field="t_hac">Newey-West t</th><th data-field="vif">VIF</th><th data-field="r2_alone">R² alone</th><th data-field="partial_r2">Partial R²</th><th data-field="sd_move_bp">1σ move impact (bp)</th><th data-field="contrib_bp"><span class="rg-w" data-w3="3m" data-w6="6m">6m</span> contribution (bp)</th></tr></thead>
+        <tbody data-draw="coeftbl" data-mode="levels"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rg-card" id="chart-residuals-levels">
+    <h2 class="rg-h2">3. Residuals (actual − fitted) with mean, ±1σ and ±2σ</h2>
+    <div class="rg-legend">
+      <span><i class="rg-sw" data-c="0"></i>Residual</span>
+      <span><i class="rg-sw" data-v="--cds-chart-reference"></i>Mean</span>
+      <span><i class="rg-sw rg-sw-dotted" data-v="--cds-chart-reference"></i>±1σ</span>
+      <span><i class="rg-sw rg-sw-dotted" data-v="--cds-chart-status-critical"></i>±2σ</span>
+    </div>
+    <div class="rg-chart" data-draw="residchart" data-mode="levels" data-source="regression_levels resid_stats_levels"></div>
+  </section>
+
+  <section class="rg-card" id="fit-over-time-levels">
+    <h2 class="rg-h2">4. 2s5s10s 6s: actual vs fitted over time</h2>
+    <div class="rg-legend">
+      <span><i class="rg-sw" data-c="0"></i>Actual</span>
+      <span><i class="rg-sw" data-c="1"></i>Fitted</span>
+    </div>
+    <div class="rg-chart" data-draw="tsfit" data-mode="levels" data-source="regression_levels"></div>
+    <h3 class="rg-h3">Residual with <span class="rg-w" data-w3="20" data-w6="60">60</span>-day rolling σ bands</h3>
+    <div class="rg-legend">
+      <span><i class="rg-sw" data-c="0"></i>Residual</span>
+      <span><i class="rg-sw rg-sw-band rg-sw-band1"></i>±1σ (rolling)</span>
+      <span><i class="rg-sw rg-sw-band rg-sw-band2"></i>±2σ (rolling)</span>
+    </div>
+    <div class="rg-chart" data-draw="tsresid" data-mode="levels" data-source="regression_levels"></div>
+    <h3 class="rg-h3">Actual vs fitted, 5-day moving average</h3>
+    <div class="rg-legend">
+      <span><i class="rg-sw" data-c="0"></i>Actual (5d MA)</span>
+      <span><i class="rg-sw" data-c="1"></i>Fitted (5d MA)</span>
+    </div>
+    <div class="rg-chart" data-draw="tsma" data-mode="levels" data-source="regression_levels"></div>
+  </section>
+
+  <section class="rg-card" id="diagnostics-levels">
+    <h2 class="rg-h2">5. Diagnostics</h2>
+    <div class="rg-tablewrap"><table class="rg-table" data-source="diagnostics_levels">
+      <thead><tr><th>Test</th><th>Value</th><th class="rg-wrap">How to read it</th></tr></thead>
+      <tbody data-draw="diagtbl" data-mode="levels"></tbody></table></div>
+  </section>
+
+  </div>
+
+  <div class="rg-mode" data-mode="changes" id="mode-changes" hidden>
+  <p class="rg-lede" id="summary-changes">On <b data-draw="l-date" data-mode="changes" data-source="regression_changes" data-field="date">—</b>, 2s5s10s 6s moved <b data-draw="l-act" data-mode="changes" data-source="regression_changes" data-field="actual">—</b> bp on the day against a model-implied move of <b data-draw="l-fair" data-mode="changes" data-source="regression_changes" data-field="fitted">—</b> bp from the betas' moves. That is a residual of <b data-draw="l-res" data-mode="changes" data-source="regression_changes" data-field="residual">—</b> bp, or <b data-draw="l-z" data-mode="changes" data-source="latest_z_changes">—</b> standard deviations from the residual mean, so today's move was <b data-draw="l-verdict" data-mode="changes">—</b>.</p>
+
+  <section class="rg-card" id="chart-2s5s10s-changes">
+    <h2 class="rg-h2">1. Daily change in 2s5s10s 6s over the last <span class="rg-w" data-w3="3 months" data-w6="6 months">6 months</span></h2>
+    <div class="rg-chart" data-draw="ychart" data-mode="changes" data-source="regression_changes"></div>
+  </section>
+
+  <section class="rg-card" id="chart-regression-changes">
+    <h2 class="rg-h2">2. Regression on daily changes: actual vs model-implied daily move</h2>
+    <p class="rg-eq" id="equation-changes">Δ2s5s10s 6s = <b data-draw="eq" data-mode="changes" data-term="Intercept" data-source="coefs_changes" data-field="coef" data-where="term=Intercept">—</b> + <b data-draw="eq" data-mode="changes" data-term="1y1y 6s" data-source="coefs_changes" data-field="coef" data-where="term=1y1y 6s">—</b> × Δ1y1y 6s + <b data-draw="eq" data-mode="changes" data-term="1y1y/2y1y/3y1y 6s (5d avg)" data-source="coefs_changes" data-field="coef" data-where="term=1y1y/2y1y/3y1y 6s (5d avg)">—</b> × Δ1y1y/2y1y/3y1y 6s (5d avg)</p>
+    <div class="rg-legend">
+      <span><i class="rg-sw rg-sw-dot" data-c="0"></i>Daily observation</span>
+      <span><i class="rg-sw" data-c="1"></i>Regression line</span>
+      <span><i class="rg-sw rg-sw-dot" data-c="2"></i><span data-latest></span></span>
+    </div>
+    <div class="rg-chart" data-draw="scatter" data-mode="changes" data-source="regression_changes"></div>
+    <div class="rg-tiles" id="fit-stats-changes"><div class="rg-tile"><div class="rg-tile-k">R²</div><div class="rg-tile-v" data-draw="tile" data-mode="changes" data-f="r2" data-source="fit_changes" data-field="r2">—</div></div><div class="rg-tile"><div class="rg-tile-k">Adjusted R²</div><div class="rg-tile-v" data-draw="tile" data-mode="changes" data-f="adj_r2" data-source="fit_changes" data-field="adj_r2">—</div></div><div class="rg-tile"><div class="rg-tile-k">Std error of regression (bp)</div><div class="rg-tile-v" data-draw="tile" data-mode="changes" data-f="sigma" data-source="fit_changes" data-field="sigma">—</div></div><div class="rg-tile"><div class="rg-tile-k">F-statistic</div><div class="rg-tile-v" data-draw="tile" data-mode="changes" data-f="f" data-source="fit_changes" data-field="f">—</div></div><div class="rg-tile"><div class="rg-tile-k">Observations</div><div class="rg-tile-v" data-draw="tile" data-mode="changes" data-f="n" data-source="fit_changes" data-field="n">—</div></div><div class="rg-tile"><div class="rg-tile-k">Durbin-Watson</div><div class="rg-tile-v" data-draw="tile" data-mode="changes" data-f="dw" data-source="fit_changes" data-field="dw">—</div></div></div>
+    <div class="rg-tablewrap" id="coefficients-changes">
+      <table class="rg-table" data-source="coefs_changes" data-row-key="term">
+        <thead><tr><th data-field="term">Variable</th><th data-field="coef">Coefficient</th><th data-field="se">Std error</th><th data-field="t">t-stat</th><th data-field="p">p-value</th><th data-field="t_hac">Newey-West t</th><th data-field="vif">VIF</th><th data-field="r2_alone">R² alone</th><th data-field="partial_r2">Partial R²</th><th data-field="sd_move_bp">1σ move impact (bp)</th><th data-field="contrib_bp"><span class="rg-w" data-w3="3m" data-w6="6m">6m</span> contribution (bp)</th></tr></thead>
+        <tbody data-draw="coeftbl" data-mode="changes"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rg-card" id="chart-residuals-changes">
+    <h2 class="rg-h2">3. Residuals of the daily-change regression with mean, ±1σ and ±2σ</h2>
+    <div class="rg-legend">
+      <span><i class="rg-sw" data-c="0"></i>Residual</span>
+      <span><i class="rg-sw" data-v="--cds-chart-reference"></i>Mean</span>
+      <span><i class="rg-sw rg-sw-dotted" data-v="--cds-chart-reference"></i>±1σ</span>
+      <span><i class="rg-sw rg-sw-dotted" data-v="--cds-chart-status-critical"></i>±2σ</span>
+    </div>
+    <div class="rg-chart" data-draw="residchart" data-mode="changes" data-source="regression_changes resid_stats_changes"></div>
+  </section>
+
+  <section class="rg-card" id="diagnostics-changes">
+    <h2 class="rg-h2">4. Diagnostics</h2>
+    <div class="rg-tablewrap"><table class="rg-table" data-source="diagnostics_changes">
+      <thead><tr><th>Test</th><th>Value</th><th class="rg-wrap">How to read it</th></tr></thead>
+      <tbody data-draw="diagtbl" data-mode="changes"></tbody></table></div>
+  </section>
+
+  </div>
+
+<div id="bt-section" role="tabpanel" aria-labelledby="tab-backtest">
+<div class="rg-intro" id="bt-intro">
+<h2 class="rg-title">Signal backtest: trading the residual</h2>
+<p class="rg-lede" id="bt-lede"></p>
+<p class="rg-sub" id="bt-walk"></p>
+<div class="rg-switches" id="bt-ctl"></div>
+</div>
+<div class="rg-tiles" id="bt-tiles"></div>
+<section class="rg-card"><h2 class="rg-h2">Residual, bands and trades</h2><p class="rg-sub" id="bt-c1sub"></p>
+<div class="rg-chart"><svg id="bt-c1" height="320" role="img" aria-label="Residual with bands and trade markers"></svg></div>
+<div class="rg-legend"><span><span class="rg-sw rg-sw-dashed" style="color:var(--cds-chart-reference)"></span>Full-sample ±kσ</span><span><span class="rg-sw rg-sw-band rg-sw-band2"></span>60-day rolling ±kσ (prior days only)</span><span style="color:var(--c1)"><span class="rg-sw rg-sw-dot"></span>Receive</span><span style="color:var(--c0)"><span class="rg-sw rg-sw-dot"></span>Pay</span><span><span class="rg-sw rg-sw-dot" style="background:none;border:2px solid currentColor;width:9px;height:9px"></span>Exit</span></div>
+</section>
+<section class="rg-card"><h2 class="rg-h2">Cumulative P&amp;L</h2><p class="rg-sub">Change in the actual fly in bp per unit of fly risk, marked at each close, before bid-offer and carry.</p>
+<div class="rg-chart" style="min-height:200px"><svg id="bt-c2" height="200" role="img" aria-label="Cumulative P&L"></svg></div></section>
+<section class="rg-card"><h2 class="rg-h2">Maximise the win rate</h2><p class="rg-sub">Searches every combination of entry (1.5 to 2.5σ), exit (back to 0, ±0.5σ or ±1σ, or a 1 to 10-day hold) and band check, then ranks them. Ties are broken by total P&amp;L. Apply puts that setting on the charts above.</p>
+<div class="rg-switches" id="bt-optctl"></div>
+<div class="rg-tablewrap"><table class="rg-table" id="bt-opt"></table></div></section>
+<section class="rg-card"><h2 class="rg-h2" id="bt-cmph">Exit rule comparison</h2><p class="rg-sub">Same ±kσ entries, different exits. Right column: winning trades out of all trades. Click a row to switch the charts to that rule. Holds are capped at 10 days.</p>
+<div class="bt-bars" id="bt-bars"></div>
+<h3 class="rg-h3">P&amp;L per trade by exit rule, bp</h3>
+<div class="rg-tablewrap"><table class="rg-table" id="bt-mx"></table></div>
+<p class="rg-sub" id="bt-mxnote"></p></section>
+<section class="rg-card"><h2 class="rg-h2">Trades for the selected rule</h2><div class="rg-tablewrap"><table class="rg-table" id="bt-tt"></table></div></section>
+</div>
+<div id="cmp-section" role="tabpanel" aria-labelledby="tab-comparison">
+<div class="rg-intro">
+<h2 class="rg-title">Model comparison: which regression, and why</h2>
+<p class="rg-lede" id="cmp-lede"></p>
+</div>
+<section class="rg-card"><h2 class="rg-h2">Every specification, same dates</h2><p class="rg-sub" id="cmp-sub"></p>
+<div class="rg-tablewrap"><table class="rg-table" id="cmp-t1"></table></div>
+<p class="rg-sub">OOS: root mean squared error in bp when each day is priced with betas fitted only on earlier days, using that day's factors. Coefficient drift: standard deviation of the rolling beta divided by its mean, for the least stable factor. Weakest NW t: the smallest absolute Newey-West t-stat across levels and changes, 3m and 6m. Cointegration p: Engle-Granger with 1 lag. Average rank gives the six criteria equal weight, with the three OOS columns counted as one. R² is shown but not ranked.</p></section>
+<section class="rg-card"><h2 class="rg-h2">Betas and fair value today</h2><p class="rg-sub">Levels fit. Betas are listed in the order of the factors in the name.</p>
+<div class="rg-tablewrap"><table class="rg-table" id="cmp-t2"></table></div></section>
+<section class="rg-card"><h2 class="rg-h2">Overlap between the factors</h2><p class="rg-sub">6-month levels. "Orthogonalised" uses the part of the forward fly that the front-end factor does not explain. It gives the same fitted values, errors and forecasts as the joint fit. Only the front-end beta changes, back to its value alone, and the VIF drops to 1.</p>
+<div class="rg-tablewrap"><table class="rg-table" id="cmp-t3"></table></div></section>
+<section class="rg-card"><h2 class="rg-h2">Mechanical fit against real information</h2><p class="rg-lede" id="cmp-mech"></p>
+<div class="rg-tablewrap"><table class="rg-table" id="cmp-t4"></table></div>
+<div class="rg-tablewrap"><table class="rg-table" id="cmp-t5"></table></div>
+<p class="rg-sub">Mechanical betas are what the shared legs alone would give if each 1-year forward moved independently, on a flat curve with annual coupons. ECB 6s is not a single forward, so it has no exact mechanical beta. It overlaps mostly with the first year, where the fly's weight is also negative.</p></section>
+<section class="rg-card"><h2 class="rg-h2">Averaging the forward fly</h2><p class="rg-lede" id="cmp-smooth"></p>
+<div class="rg-tablewrap"><table class="rg-table" id="cmp-t6"></table></div></section>
+<section class="rg-card"><h2 class="rg-h2">Weaknesses</h2><ul class="cmp-list" id="cmp-weak"></ul></section>
+<section class="rg-card"><h2 class="rg-h2">Not tested, because the outright rates are missing</h2><ul class="cmp-list">
+<li>Forward slope such as 3y1y − 1y1y, and PCA level and slope factors. These need 2y1y, 3y1y and 4y1y 6s as separate series. The two flies and 1y1y are not enough to back them out.</li>
+<li>A 2s5s10s fly weighted to be neutral to level and slope. This needs 2y, 5y and 10y 6s as separate series.</li>
+<li>SOFR 2s5s10s is the next driver worth testing. It shares no EUR leg with the fly.</li>
+</ul></section>
+</div>
+</div>
+
+<script>
+['levels', 'changes'].forEach((model) => {
+  dash.calc('resid_stats_' + model, {
+    inputs: ['regression_' + model],
+    title: 'Residual mean and standard deviation (' + model + ')',
+    description: 'Mean and sample standard deviation of the daily residuals of the ' + model + ' regression, and the ±1σ and ±2σ band levels.',
+    fn: (regression) => {
+      const r = regression.map((d) => +d.residual);
+      const n = r.length;
+      const mean = r.reduce((a, b) => a + b, 0) / n;
+      const sd = Math.sqrt(r.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+      const q = (v) => Math.round(v * 100) / 100;
+      return [
+        {band: 'mean', value: q(mean)}, {band: 'sd', value: q(sd)},
+        {band: 'plus1', value: q(mean + sd)}, {band: 'minus1', value: q(mean - sd)},
+        {band: 'plus2', value: q(mean + 2 * sd)}, {band: 'minus2', value: q(mean - 2 * sd)},
+      ];
+    },
+  });
+  dash.calc('latest_z_' + model, {
+    inputs: ['regression_' + model],
+    title: 'Latest residual in standard deviations (' + model + ')',
+    description: 'Latest residual minus the residual mean, divided by the residual standard deviation.',
+    fn: (regression) => {
+      const r = regression.map((d) => +d.residual);
+      const n = r.length;
+      const mean = r.reduce((a, b) => a + b, 0) / n;
+      const sd = Math.sqrt(r.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+      return Math.round(((r[n - 1] - mean) / sd) * 100) / 100;
+    },
+  });
+});
+window.RG = (() => {
+  const loc = d3.formatLocale({decimal: '.', thousands: ',', grouping: [3], currency: ['', ''], minus: '-'});
+  const parse = d3.utcParse('%Y-%m-%d');
+  const dfmt = d3.utcFormat('%d %b %y');
+  function gate(el, ids) {
+    for (const id of ids) {
+      const s = dash.data(id);
+      if (s.status !== 'ok') {
+        el.replaceChildren();
+        if (s.status === 'loading') { el.classList.add('dash-skeleton'); return false; }
+        el.classList.remove('dash-skeleton');
+        const p = document.createElement('p');
+        p.className = 'rg-empty';
+        p.textContent = s.status === 'error' ? 'Failed to load' : '—';
+        el.appendChild(p);
+        return false;
+      }
+    }
+    el.classList.remove('dash-skeleton');
+    return true;
+  }
+  function tip(el) {
+    const t = document.createElement('div');
+    t.className = 'rg-tip';
+    t.hidden = true;
+    el.appendChild(t);
+    return {
+      show(lines, x, y) {
+        const pz = window.pageZoom ? window.pageZoom() : 1;
+        x /= pz; y /= pz;
+        t.replaceChildren(...lines.map(([k, v]) => {
+          const row = document.createElement('div');
+          const a = document.createElement('span'); a.className = 'rg-tip-k'; a.textContent = k;
+          const b = document.createElement('span'); b.textContent = v;
+          row.append(a, b);
+          return row;
+        }));
+        t.hidden = false;
+        const w = t.offsetWidth, W = el.clientWidth;
+        let L = x + 14;
+        if (L + w > W) L = x - w - 14;
+        if (L < 0) L = 0;
+        t.style.left = L + 'px';
+        t.style.top = Math.max(0, y - t.offsetHeight - 8) + 'px';
+      },
+      hide() { t.hidden = true; },
+    };
+  }
+  function axis(g) {
+    g.attr('class', 'rg-axis');
+    g.selectAll('.domain').style('stroke', 'var(--cds-chart-axis)');
+    g.selectAll('.tick line').style('stroke', 'var(--cds-chart-axis)');
+  }
+  function grid(svg, y, x0, x1) {
+    svg.append('g').selectAll('line').data(y.ticks(5)).join('line')
+      .attr('x1', x0).attr('x2', x1).attr('y1', (d) => y(d)).attr('y2', (d) => y(d))
+      .style('stroke', 'var(--cds-chart-grid)');
+  }
+  function svgFor(el, W, H, label) {
+    return d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', label);
+  }
+  function leftMargin(svg, y, fmt) {
+    const probe = svg.append('g').attr('class', 'rg-axis');
+    probe.selectAll('text').data(y.ticks(5)).join('text').text(fmt);
+    let w = 0;
+    probe.selectAll('text').each(function () { w = Math.max(w, this.getComputedTextLength()); });
+    probe.remove();
+    return Math.ceil(w) + 12;
+  }
+  return {
+    parse, dfmt, gate, tip, axis, grid, svgFor, leftMargin,
+    f1: loc.format('.1f'), f2: loc.format('.2f'), f3: loc.format('.3f'), f4: loc.format('.4f'),
+    s2: loc.format('+.2f'), s4: loc.format('+.4f'), int: loc.format('d'),
+  };
+})();
+</script>
+
+<script>
+document.querySelectorAll('.rg-sw[data-c]').forEach((e) => { e.style.color = dash.colors[+e.dataset.c % dash.colors.length]; });
+document.querySelectorAll('.rg-sw[data-v]').forEach((e) => { e.style.color = `var(${e.dataset.v})`; });
+
+function applyMode(model) {
+  document.querySelectorAll('.rg-mode[data-mode]').forEach((e) => { e.hidden = e.dataset.mode !== model; });
+  document.querySelectorAll('.rg-seg[data-set]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.set === model)); });
+}
+applyMode(dash.params().model === 'changes' ? 'changes' : 'levels');
+document.querySelectorAll('.rg-seg[data-set]').forEach((b) => {
+  b.addEventListener('click', () => { applyMode(b.dataset.set); dash.setParams({model: b.dataset.set}); });
+});
+
+function applyWindow(w) {
+  document.querySelectorAll('.rg-w').forEach((e) => { e.textContent = w === '3m' ? e.dataset.w3 : e.dataset.w6; });
+  document.querySelectorAll('.rg-seg[data-win]').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.win === w)); });
+}
+document.querySelectorAll('.rg-seg[data-win]').forEach((b) => {
+  b.addEventListener('click', () => { applyWindow(b.dataset.win); dash.setParams({window: b.dataset.win}); });
+});
+
+const src = (el, kind) => kind + '_' + (el.dataset.mode === 'changes' ? 'changes' : 'levels');
+function lastRow(el) {
+  const s = dash.data(src(el, 'regression'));
+  return s.status === 'ok' && s.data.length ? s.data[s.data.length - 1] : null;
+}
+function setText(el, v) { el.textContent = v == null ? '—' : v; }
+
+dash.draw('l-date', (el) => { const r = lastRow(el); setText(el, r && RG.dfmt(RG.parse(r.date))); });
+dash.draw('l-act', (el) => { const r = lastRow(el); setText(el, r && (el.dataset.mode === 'changes' ? RG.s2(+r.actual) : RG.f2(+r.actual))); });
+dash.draw('l-fair', (el) => { const r = lastRow(el); setText(el, r && (el.dataset.mode === 'changes' ? RG.s2(+r.fitted) : RG.f2(+r.fitted))); });
+dash.draw('l-res', (el) => { const r = lastRow(el); setText(el, r && RG.s2(+r.residual)); });
+dash.draw('l-z', (el) => { const s = dash.data(src(el, 'latest_z')); setText(el, s.status === 'ok' && s.data != null ? RG.s2(s.data) : null); });
+dash.draw('l-verdict', (el) => {
+  const s = dash.data(src(el, 'latest_z'));
+  if (s.status !== 'ok' || s.data == null) { el.textContent = '—'; return; }
+  const z = s.data;
+  if (el.dataset.mode === 'changes') {
+    el.textContent = z >= 2 ? 'much bigger than the betas implied (beyond +2σ)'
+      : z >= 1 ? 'bigger than the betas implied (beyond +1σ)'
+      : z <= -2 ? 'much smaller than the betas implied (beyond −2σ)'
+      : z <= -1 ? 'smaller than the betas implied (beyond −1σ)'
+      : 'in line with what the betas implied, inside ±1σ';
+  } else {
+    el.textContent = z >= 2 ? 'well above its fair value (beyond +2σ)'
+      : z >= 1 ? 'above its fair value (beyond +1σ)'
+      : z <= -2 ? 'well below its fair value (beyond −2σ)'
+      : z <= -1 ? 'below its fair value (beyond −1σ)'
+      : 'close to its fair value, inside ±1σ';
+  }
+});
+dash.draw('eq', (el) => {
+  const s = dash.data(src(el, 'coefs'));
+  const r = s.status === 'ok' ? s.data.find((d) => d.term === el.dataset.term) : null;
+  setText(el, r && RG.f4(+r.coef));
+});
+const tileFmt = {r2: RG.f3, adj_r2: RG.f3, sigma: RG.f2, f: RG.f1, n: RG.int, dw: RG.f2};
+dash.draw('tile', (el) => {
+  const s = dash.data(src(el, 'fit'));
+  const f = el.dataset.f;
+  setText(el, s.status === 'ok' && s.data.length && tileFmt[f] ? tileFmt[f](+s.data[0][f]) : null);
+});
+dash.draw('rstat', (el) => {
+  const s = dash.data(src(el, 'resid_stats'));
+  const r = s.status === 'ok' && s.data ? s.data.find((d) => d.band === el.dataset.band) : null;
+  setText(el, r && RG.f2(+r.value));
+});
+
+function cells(tbody, rows, toCells) {
+  tbody.replaceChildren(...rows.map((r) => {
+    const tr = document.createElement('tr');
+    toCells(r).forEach(([v, cls]) => {
+      const td = document.createElement('td');
+      if (cls) td.className = cls;
+      td.textContent = v;
+      tr.appendChild(td);
+    });
+    return tr;
+  }));
+}
+const opt = (v, f) => (v == null ? '–' : f(+v));
+dash.draw('coeftbl', (tb) => {
+  const s = dash.data(src(tb, 'coefs'));
+  if (s.status !== 'ok') { tb.replaceChildren(); return; }
+  cells(tb, s.data, (r) => [
+    [r.term], [RG.f4(+r.coef)], [RG.f4(+r.se)], [RG.f2(+r.t)],
+    [+r.p < 0.0001 ? '<0.0001' : RG.f4(+r.p)], [RG.f2(+r.t_hac)], [opt(r.vif, RG.f2)],
+    [opt(r.r2_alone, RG.f3)], [opt(r.partial_r2, RG.f3)], [opt(r.sd_move_bp, RG.f2)], [opt(r.contrib_bp, RG.s2)],
+  ]);
+});
+dash.draw('diagtbl', (tb) => {
+  const s = dash.data(src(tb, 'diagnostics'));
+  if (s.status !== 'ok') { tb.replaceChildren(); return; }
+  cells(tb, s.data, (r) => [[r.test], [r.value == null ? '–' : String(r.value)], [r.reading, 'rg-wrap']]);
+});
+dash.draw('ychart', (el) => {
+  const id = src(el, 'regression');
+  if (!RG.gate(el, [id])) return;
+  const chg = el.dataset.mode === 'changes';
+  const rows = dash.data(id).data.map((d) => ({d: RG.parse(d.date), y: +d.actual}));
+  el.replaceChildren();
+  const W = Math.max(280, el.clientWidth), H = 300;
+  const lo = d3.min(rows, (d) => d.y);
+  const y = d3.scaleLinear([Math.min(0, lo), Math.max(0, d3.max(rows, (d) => d.y))], [0, 0]).nice();
+  const svg = RG.svgFor(el, W, H, chg
+    ? `Bar chart of daily changes in 2s5s10s 6s in basis points, ${RG.dfmt(rows[0].d)} to ${RG.dfmt(rows[rows.length - 1].d)}`
+    : `Line chart of 2s5s10s 6s in basis points, daily from ${RG.dfmt(rows[0].d)} to ${RG.dfmt(rows[rows.length - 1].d)}`);
+  const m = {t: 18, r: 16, b: 28, l: RG.leftMargin(svg, y, (v) => v)};
+  y.range([H - m.b, m.t]);
+  const x = d3.scaleUtc(d3.extent(rows, (d) => d.d), [m.l + (chg ? 4 : 0), W - m.r - (chg ? 4 : 0)]);
+  RG.grid(svg, y, m.l, W - m.r);
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 110))).tickFormat(d3.utcFormat('%d %b'))).call(RG.axis);
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5)).call(RG.axis);
+  svg.append('text').attr('class', 'rg-lab').attr('x', m.l).attr('y', 10).text('bp');
+  const last = rows[rows.length - 1];
+  if (chg) {
+    const bw = Math.max(1.5, ((W - m.l - m.r) / rows.length) * 0.7);
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (d) => x(d.d) - bw / 2).attr('width', bw)
+      .attr('y', (d) => Math.min(y(0), y(d.y))).attr('height', (d) => Math.abs(y(d.y) - y(0)))
+      .style('fill', (d) => (d === last ? dash.colors[2] : dash.colors[0]));
+  } else {
+    svg.append('path').datum(rows).attr('fill', 'none').style('stroke', dash.colors[0]).attr('stroke-width', 2)
+      .attr('d', d3.line((d) => x(d.d), (d) => y(d.y)));
+    svg.append('circle').attr('cx', x(last.d)).attr('cy', y(last.y)).attr('r', 4).style('fill', dash.colors[0]);
+  }
+  const hover = svg.append('circle').attr('r', 5).style('fill', dash.colors[0]).style('stroke', 'var(--color-bg)').attr('stroke-width', 2).attr('visibility', 'hidden');
+  const t = RG.tip(el);
+  const bis = d3.bisector((d) => d.d).center;
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+    .on('pointermove', (ev) => {
+      const [px] = d3.pointer(ev);
+      const d = rows[bis(rows, x.invert(px))];
+      hover.attr('cx', x(d.d)).attr('cy', y(d.y)).attr('visibility', 'visible');
+      const k = svg.node().getBoundingClientRect().width / W;
+      t.show([['Date', RG.dfmt(d.d)], [chg ? 'Daily change' : '2s5s10s 6s', (chg ? RG.s2(d.y) : RG.f2(d.y)) + ' bp']], x(d.d) * k, y(d.y) * k);
+    })
+    .on('pointerleave', () => { hover.attr('visibility', 'hidden'); t.hide(); });
+});
+
+dash.draw('scatter', (el) => {
+  const id = src(el, 'regression');
+  if (!RG.gate(el, [id])) return;
+  const chg = el.dataset.mode === 'changes';
+  const rows = dash.data(id).data.map((d) => ({date: RG.parse(d.date), x: +d.fitted, y: +d.actual, r: +d.residual}));
+  el.replaceChildren();
+  const W = Math.max(280, el.clientWidth), H = Math.round(Math.max(300, Math.min(440, W * 0.7)));
+  const all = rows.flatMap((d) => [d.x, d.y]);
+  const dom = [Math.floor(d3.min(all) - 1), Math.ceil(d3.max(all) + 1)];
+  const y = d3.scaleLinear(dom, [0, 0]).nice();
+  const svg = RG.svgFor(el, W, H, `Scatter of ${rows.length} daily observations: actual 2s5s10s 6s against the regression fitted value, with the regression line`);
+  const m = {t: 14, r: 16, b: 44, l: RG.leftMargin(svg, y, (v) => v) + 18};
+  y.range([H - m.b, m.t]);
+  const x = d3.scaleLinear(y.domain(), [m.l, W - m.r]);
+  RG.grid(svg, y, m.l, W - m.r);
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 80)))).call(RG.axis);
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5)).call(RG.axis);
+  svg.append('text').attr('class', 'rg-lab').attr('text-anchor', 'middle').attr('x', (m.l + W - m.r) / 2).attr('y', H - 6).text(chg ? 'Model-implied daily change (bp)' : 'Model fitted value (bp)');
+  svg.append('text').attr('class', 'rg-lab').attr('text-anchor', 'middle').attr('transform', `translate(12,${(m.t + H - m.b) / 2}) rotate(-90)`).text(chg ? 'Actual daily change in 2s5s10s 6s (bp)' : 'Actual 2s5s10s 6s (bp)');
+  const [lo, hi] = y.domain();
+  svg.append('line').attr('x1', x(lo)).attr('y1', y(lo)).attr('x2', x(hi)).attr('y2', y(hi)).style('stroke', dash.colors[1]).attr('stroke-width', 2);
+  svg.append('g').selectAll('circle').data(rows.slice(0, -1)).join('circle')
+    .attr('cx', (d) => x(d.x)).attr('cy', (d) => y(d.y)).attr('r', 4)
+    .style('fill', dash.colors[0]).attr('fill-opacity', 0.75);
+  const last = rows[rows.length - 1];
+  svg.append('circle').attr('cx', x(last.x)).attr('cy', y(last.y)).attr('r', 6.5)
+    .style('fill', dash.colors[2]).style('stroke', 'var(--color-bg)').attr('stroke-width', 1.5);
+  const ring = svg.append('circle').attr('r', 7).attr('fill', 'none').style('stroke', 'var(--color-fg)').attr('stroke-width', 1.5).attr('visibility', 'hidden');
+  const t = RG.tip(el);
+  const del = d3.Delaunay.from(rows, (d) => x(d.x), (d) => y(d.y));
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+    .on('pointermove', (ev) => {
+      const [px, py] = d3.pointer(ev);
+      const d = rows[del.find(px, py)];
+      ring.attr('cx', x(d.x)).attr('cy', y(d.y)).attr('visibility', 'visible');
+      const k = svg.node().getBoundingClientRect().width / W;
+      t.show([['Date', RG.dfmt(d.date)], ['Actual', RG.f2(d.y) + ' bp'], ['Fitted', RG.f2(d.x) + ' bp'], ['Residual', RG.s2(d.r) + ' bp']], x(d.x) * k, y(d.y) * k);
+    })
+    .on('pointerleave', () => { ring.attr('visibility', 'hidden'); t.hide(); });
+});
+
+dash.draw('residchart', (el) => {
+  const id = src(el, 'regression'), sid = src(el, 'resid_stats');
+  if (!RG.gate(el, [id, sid])) return;
+  const rows = dash.data(id).data.map((d) => ({d: RG.parse(d.date), r: +d.residual}));
+  const st = Object.fromEntries(dash.data(sid).data.map((b) => [b.band, +b.value]));
+  el.replaceChildren();
+  const W = Math.max(280, el.clientWidth), H = 320;
+  const ext = d3.extent([...rows.map((d) => d.r), st.plus2, st.minus2]);
+  const y = d3.scaleLinear([ext[0] - 0.3, ext[1] + 0.3], [0, 0]).nice();
+  const svg = RG.svgFor(el, W, H, `Line chart of daily residuals in basis points with the mean and plus or minus one and two standard deviation bands`);
+  const m = {t: 18, r: 78, b: 28, l: RG.leftMargin(svg, y, (v) => v)};
+  y.range([H - m.b, m.t]);
+  const x = d3.scaleUtc(d3.extent(rows, (d) => d.d), [m.l, W - m.r]);
+  RG.grid(svg, y, m.l, W - m.r);
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 110))).tickFormat(d3.utcFormat('%d %b'))).call(RG.axis);
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5)).call(RG.axis);
+  svg.append('text').attr('class', 'rg-lab').attr('x', m.l).attr('y', 10).text('bp');
+  const bands = [
+    {k: 'plus2', lab: '+2σ', c: 'var(--cds-chart-status-critical)', dash: '2 4'},
+    {k: 'plus1', lab: '+1σ', c: 'var(--cds-chart-reference)', dash: '2 4'},
+    {k: 'mean', lab: 'Mean', c: 'var(--cds-chart-reference)', dash: null},
+    {k: 'minus1', lab: '−1σ', c: 'var(--cds-chart-reference)', dash: '2 4'},
+    {k: 'minus2', lab: '−2σ', c: 'var(--cds-chart-status-critical)', dash: '2 4'},
+  ];
+  const bg = svg.append('g');
+  bands.forEach((b) => {
+    const yy = y(st[b.k]);
+    const ln = bg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', yy).attr('y2', yy)
+      .style('stroke', b.c).attr('stroke-width', b.dash ? 1.6 : 1.4);
+    if (b.dash) ln.attr('stroke-dasharray', b.dash).attr('stroke-linecap', 'round');
+    bg.append('text').attr('class', 'rg-lab').attr('x', W - m.r + 6).attr('y', yy).attr('dy', '0.32em')
+      .text(`${b.lab} ${RG.f2(st[b.k])}`);
+  });
+  svg.append('path').datum(rows).attr('fill', 'none').style('stroke', dash.colors[0]).attr('stroke-width', 1.8)
+    .attr('d', d3.line((d) => x(d.d), (d) => y(d.r)));
+  svg.append('g').selectAll('circle').data(rows).join('circle')
+    .attr('cx', (d) => x(d.d)).attr('cy', (d) => y(d.r))
+    .attr('r', (d) => (d.r > st.plus2 || d.r < st.minus2 ? 4.5 : 2.5))
+    .style('fill', (d) => (d.r > st.plus2 || d.r < st.minus2 ? 'var(--cds-chart-status-critical)' : dash.colors[0]));
+  const hover = svg.append('circle').attr('r', 5).attr('fill', 'none').style('stroke', 'var(--color-fg)').attr('stroke-width', 1.5).attr('visibility', 'hidden');
+  const t = RG.tip(el);
+  const bis = d3.bisector((d) => d.d).center;
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+    .on('pointermove', (ev) => {
+      const [px] = d3.pointer(ev);
+      const d = rows[bis(rows, x.invert(px))];
+      hover.attr('cx', x(d.d)).attr('cy', y(d.r)).attr('visibility', 'visible');
+      const k = svg.node().getBoundingClientRect().width / W;
+      const z = (d.r - st.mean) / st.sd;
+      t.show([['Date', RG.dfmt(d.d)], ['Residual', RG.s2(d.r) + ' bp'], ['Distance from mean', RG.s2(z) + 'σ']], x(d.d) * k, y(d.r) * k);
+    })
+    .on('pointerleave', () => { hover.attr('visibility', 'hidden'); t.hide(); });
+});
+function tsBase(el, rows, yVals, label, H) {
+  el.replaceChildren();
+  const W = Math.max(280, el.clientWidth);
+  const ext = d3.extent(yVals);
+  const pad = (ext[1] - ext[0]) * 0.06 || 1;
+  const y = d3.scaleLinear([ext[0] - pad, ext[1] + pad], [0, 0]).nice();
+  const svg = RG.svgFor(el, W, H, label);
+  const m = {t: 16, r: 16, b: 28, l: RG.leftMargin(svg, y, (v) => v)};
+  y.range([H - m.b, m.t]);
+  const x = d3.scaleUtc(d3.extent(rows, (d) => d.d), [m.l, W - m.r]);
+  RG.grid(svg, y, m.l, W - m.r);
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 110))).tickFormat(d3.utcFormat('%d %b'))).call(RG.axis);
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5)).call(RG.axis);
+  svg.append('text').attr('class', 'rg-lab').attr('x', m.l).attr('y', 10).text('bp');
+  return {svg, x, y, m, W, H};
+}
+function tsHover(el, c, rows, lines) {
+  const {svg, x, y, m, W, H} = c;
+  const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)').attr('visibility', 'hidden');
+  const t = RG.tip(el);
+  const bis = d3.bisector((d) => d.d).center;
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+    .on('pointermove', (ev) => {
+      const [px, py] = d3.pointer(ev);
+      const d = rows[bis(rows, x.invert(px))];
+      rule.attr('x1', x(d.d)).attr('x2', x(d.d)).attr('visibility', 'visible');
+      const k = svg.node().getBoundingClientRect().width / W;
+      t.show([['Date', RG.dfmt(d.d)], ...lines(d)], x(d.d) * k, py * k);
+    })
+    .on('pointerleave', () => { rule.attr('visibility', 'hidden'); t.hide(); });
+}
+const rollWin = () => (dash.params().window === '3m' ? 20 : 60);
+const maN = (arr, n) => arr.map((_, i) => (i < n - 1 ? null : d3.mean(arr.slice(i - n + 1, i + 1))));
+
+dash.draw('tsfit', (el) => {
+  const id = src(el, 'regression');
+  if (!RG.gate(el, [id])) return;
+  const rows = dash.data(id).data.map((d) => ({d: RG.parse(d.date), a: +d.actual, f: +d.fitted}));
+  const c = tsBase(el, rows, rows.flatMap((d) => [d.a, d.f]), 'Line chart of 2s5s10s 6s actual and model fitted value over time, in basis points', 300);
+  const {svg, x, y, m} = c;
+  [['f', dash.colors[1], 1.6], ['a', dash.colors[0], 2]].forEach(([k, col, w]) => {
+    svg.append('path').datum(rows).attr('fill', 'none').style('stroke', col).attr('stroke-width', w)
+      .attr('d', d3.line((d) => x(d.d), (d) => y(d[k])));
+  });
+  const last = rows[rows.length - 1];
+  const bx = svg.append('g').attr('transform', `translate(${m.l + 10},${m.t + 4})`);
+  bx.append('rect').attr('class', 'rg-box').attr('width', 118).attr('height', 42).attr('rx', 6);
+  bx.append('text').attr('class', 'rg-lab').attr('x', 10).attr('y', 17).text(`Actual: ${RG.f2(last.a)}`);
+  bx.append('text').attr('class', 'rg-lab').attr('x', 10).attr('y', 33).text(`Fitted: ${RG.f2(last.f)}`);
+  tsHover(el, c, rows, (d) => [['Actual', RG.f2(d.a) + ' bp'], ['Fitted', RG.f2(d.f) + ' bp'], ['Residual', RG.s2(d.a - d.f) + ' bp']]);
+});
+
+dash.draw('tsresid', (el) => {
+  const id = src(el, 'regression');
+  if (!RG.gate(el, [id])) return;
+  const n = rollWin();
+  const raw = dash.data(id).data;
+  const rows = raw.map((d, i) => {
+    const sd = i >= n ? d3.deviation(raw.slice(i - n, i).map((r) => +r.residual)) : null;
+    return {d: RG.parse(d.date), r: +d.residual, sd};
+  });
+  const ys = rows.flatMap((d) => (d.sd == null ? [d.r] : [d.r, 2 * d.sd, -2 * d.sd]));
+  const c = tsBase(el, rows, ys, `Line chart of the residual with ${n}-day rolling plus or minus one and two standard deviation bands`, 280);
+  const {svg, x, y, m, W} = c;
+  const banded = rows.filter((d) => d.sd != null);
+  const area = (k) => d3.area().x((d) => x(d.d)).y0((d) => y(-k * d.sd)).y1((d) => y(k * d.sd));
+  svg.append('path').datum(banded).style('fill', 'color-mix(in srgb, var(--c0) 12%, transparent)').attr('d', area(2));
+  svg.append('path').datum(banded).style('fill', 'color-mix(in srgb, var(--c0) 28%, transparent)').attr('d', area(1));
+  svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-reference)');
+  svg.append('path').datum(rows).attr('fill', 'none').style('stroke', dash.colors[0]).attr('stroke-width', 1.8)
+    .attr('d', d3.line((d) => x(d.d), (d) => y(d.r)));
+  svg.append('g').selectAll('circle').data(banded.filter((d) => Math.abs(d.r) > 2 * d.sd)).join('circle')
+    .attr('cx', (d) => x(d.d)).attr('cy', (d) => y(d.r)).attr('r', 4).style('fill', 'var(--cds-chart-status-critical)');
+  const last = rows[rows.length - 1];
+  svg.append('circle').attr('cx', x(last.d)).attr('cy', y(last.r)).attr('r', 4.5).style('fill', dash.colors[2]).style('stroke', 'var(--color-bg)').attr('stroke-width', 1.5);
+  tsHover(el, c, rows, (d) => [['Residual', RG.s2(d.r) + ' bp'], ...(d.sd == null ? [] : [[`${n}d σ`, RG.f2(d.sd) + ' bp'], ['Residual / σ', RG.s2(d.r / d.sd)]])]);
+});
+
+dash.draw('tsma', (el) => {
+  const id = src(el, 'regression');
+  if (!RG.gate(el, [id])) return;
+  const raw = dash.data(id).data;
+  const A = raw.map((d) => +d.actual), F = raw.map((d) => +d.fitted);
+  const mA = maN(A, 5), mF = maN(F, 5);
+  const rows = raw.map((d, i) => ({d: RG.parse(d.date), a: A[i], f: F[i], ma: mA[i], mf: mF[i]}));
+  const c = tsBase(el, rows, [...A, ...F], 'Line chart of 2s5s10s 6s actual and fitted, daily and 5-day moving average, in basis points', 300);
+  const {svg, x, y} = c;
+  [['f', dash.colors[1]], ['a', dash.colors[0]]].forEach(([k, col]) => {
+    svg.append('path').datum(rows).attr('fill', 'none').style('stroke', col).attr('stroke-width', 1).attr('stroke-opacity', 0.25)
+      .attr('d', d3.line((d) => x(d.d), (d) => y(d[k])));
+  });
+  [['mf', dash.colors[1]], ['ma', dash.colors[0]]].forEach(([k, col]) => {
+    svg.append('path').datum(rows.filter((d) => d[k] != null)).attr('fill', 'none').style('stroke', col).attr('stroke-width', 2.4)
+      .attr('d', d3.line((d) => x(d.d), (d) => y(d[k])));
+  });
+  tsHover(el, c, rows, (d) => [['Actual (5d MA)', d.ma == null ? '–' : RG.f2(d.ma) + ' bp'], ['Fitted (5d MA)', d.mf == null ? '–' : RG.f2(d.mf) + ' bp'], ['Actual (daily)', RG.f2(d.a) + ' bp']]);
+});
+</script>
+
+<script>
+// Model comparison tab: everything here is drawn from COMPARE, written by scripts/compare_specs.py.
+{
+  const C = dash.compare, T = C.tests, $ = (i) => document.getElementById(i);
+  const n = (v, d = 2) => (v == null ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(d));
+  const day = (s) => RG.dfmt(RG.parse(s));
+  const by = Object.fromEntries(C.specs.map((o) => [o.id, o])), B = by[C.best], F = by.F, pr = Object.fromEntries(C.overlap.pairs.map((q) => [q.id, q]));
+  const table = (id, head, rows, best = () => false) => {
+    const el = $(id), tr = (cells, tag) => { const r = document.createElement('tr'); cells.forEach((c) => { const x = document.createElement(tag); x.textContent = c; r.appendChild(x); }); return r; };
+    const h = document.createElement('thead'), b = document.createElement('tbody');
+    h.appendChild(tr(head, 'th'));
+    rows.forEach(([o, cells]) => { const r = tr(cells, 'td'); if (best(o)) r.className = 'cmp-best'; b.appendChild(r); });
+    el.replaceChildren(h, b);
+  };
+  document.querySelectorAll('[data-latest]').forEach((e) => { e.textContent = `Latest (${d3.utcFormat('%-d %b')(RG.parse(C.end))})`; });
+  $('cmp-lede').innerHTML = `The recommended model uses 1y1y 6s and the 5-day average of the 1y1y/2y1y/3y1y fly. Out of sample it misses by <b>${n(B.oos.roll)}</b> bp, against <b>${n(F.oos.roll)}</b> bp for 1y1y 6s alone and <b>${n(by['F+A'].oos.roll)}</b> bp with the raw daily fly. 1y1y 6s does most of the work and beats ECB 6s in every pairing.`;
+  $('cmp-sub').textContent = `6m fit from ${day(C.start6)}, 3m fit from ${day(C.start3)}, both to ${day(C.end)}. Out-of-sample errors cover the ${C.oos_n} days from ${day(C.oos_from)}. The shaded row is the recommended model. "Extra" rows were not in the original list: they average out quote noise or remove the jumps in the ECB series.`;
+  const wk = (o) => Math.min(...['lev3m', 'lev6m', 'chg3m', 'chg6m'].flatMap((w) => o[w].nw.map(Math.abs)));
+  table('cmp-t1', ['Specification', 'Tested as', 'OOS levels, rolling 3m', 'OOS levels, expanding', 'OOS daily changes', 'Coefficient drift', 'VIF 6m', 'Weakest NW t', 'Cointegration p, 6m', 'Half-life 6m, days', 'Average rank', 'R² 6m', 'R² changes 6m'],
+    C.specs.map((o) => [o, [o.name, o.asked ? 'Requested' : 'Extra', n(o.oos.roll), n(o.oos.expand), n(o.oos.chg), n(o.stab), n(o.lev6m.vif), n(wk(o), 1), n(o.lev6m.eg), n(o.lev6m.hl, 1), n(o.score, 1), n(o.lev6m.r2), n(o.chg6m.r2)]]), (o) => o === B);
+  const bt = (v) => v.map((x) => n(x, 3)).join(', ');
+  table('cmp-t2', ['Specification', 'Betas 6m', 'NW t 6m', 'Betas 3m', 'NW t 3m', 'Betas on changes 6m', 'Fair value 6m', 'Residual 6m', 'z 6m', 'Residual 3m', 'z 3m', 'Out-of-sample z'],
+    C.specs.map((o) => [o, [o.name, bt(o.lev6m.b), o.lev6m.nw.map((x) => n(x, 1)).join(', '), bt(o.lev3m.b), o.lev3m.nw.map((x) => n(x, 1)).join(', '), bt(o.chg6m.b), n(o.lev6m.fair), n(o.lev6m.resid), n(o.lev6m.z), n(o.lev3m.resid), n(o.lev3m.z), n(o.oos.z)]]), (o) => o === B);
+  table('cmp-t3', ['Pair', 'Correlation, levels', 'Correlation, changes', 'VIF', 'Front-end beta: alone', 'joint', 'orthogonalised', 'Forward fly beta: alone', 'joint and orthogonalised', 'on changes, joint', 'R² front end', 'R² added by the fly'],
+    C.overlap.pairs.map((q) => [q, [q.name, n(q.corr), n(q.corr_chg), n(q.vif), n(q.f_alone, 3), n(q.f_joint, 3), n(q.f_orth, 3), n(q.a_alone, 3), n(q.a_joint, 3), n(q.a_chg, 3), n(q.r2_f, 3), n(q.r2_add, 3)]]), (q) => q.id === C.best);
+  const Q = pr[C.best];
+  $('cmp-mech').innerHTML = `The overlap works against the 1y1y beta. 1y1y sits in the 2y leg, so a rise in 1y1y alone lowers the fly: the shared legs imply a beta of <b>${n(Q.mech[0])}</b>, and the data give <b>${n(Q.f_joint)}</b>. For the forward fly the shared legs explain about <b>${n(Q.mech[1])}</b> of the <b>${n(Q.a_joint)}</b> beta. The R² therefore comes from forwards moving together, not from the same leg on both sides. It is still one curve, so this is co-movement and not proof of cause.`;
+  table('cmp-t4', ['Fly weight on each forward', '1y', '1y1y', '2y1y', '3y1y', '4y1y', '5y5y'], [[0, ['bp per +1bp'].concat(C.overlap.load.map((v) => n(v)))]]);
+  table('cmp-t5', ['Pair', 'Mechanical betas', 'Fitted betas', 'Betas after removing the shared legs'], C.overlap.pairs.filter((q) => q.mech).map((q) => [q, [q.name, bt(q.mech), bt([q.f_joint, q.a_joint]), bt(q.strip)]]), (q) => q.id === C.best);
+  $('cmp-smooth').innerHTML = `Daily moves in the forward flies mostly reverse the next day: the autocorrelation of changes is <b>${n(T.ac.A)}</b> for 1y1y/2y1y/3y1y and <b>${n(T.ac.B)}</b> for 2y1y/3y1y/4y1y, against <b>${n(T.ac.F)}</b> for 1y1y. That is quote noise, and it pulls the raw beta towards zero. With the 5-day average the beta is about the same on levels (${n(Q.a_joint)}) and on changes (${n(Q.a_chg)}). With the raw fly it is ${n(pr['F+A'].a_joint)} and ${n(pr['F+A'].a_chg)}. The choice of 5 days is not critical, and the average uses only past days.`;
+  table('cmp-t6', ['Average over (days)'].concat(T.smooth.map((o) => o.k === 1 ? '1 (raw)' : o.k)), [[0, ['OOS levels, rolling 3m (bp)'].concat(T.smooth.map((o) => n(o.roll)))]]);
+  const li = [
+    `Cointegration is not confirmed: the p-value is ${n(B.lev6m.eg)} on 6m and ${n(B.lev3m.eg)} on 3m. No specification here passes at 5% on both windows.`,
+    `The betas differ by window: ${bt(B.lev6m.b)} on 6m and ${bt(B.lev3m.b)} on 3m.`,
+    `On daily changes the gain over 1y1y alone is small (${n(B.oos.chg)} against ${n(F.oos.chg)} bp) and not significant (t = ${n(T.dm_chg, 1)}). On levels it is significant (t = ${n(T.dm_vs_F, 1)}).`,
+    `On average rank, ${C.specs[0] === B ? 'this model comes first' : C.specs[0].name + ' comes first, helped by the VIF of 1 that any single factor has'}. The recommendation puts the out-of-sample error ahead of the VIF, which at ${n(B.lev6m.vif)} is harmless.`,
+    `Reversion comes the next day, then stops: ${n(-100 * T.revert, 0)}% of the out-of-sample residual reverses on day 1 (t = ${n(T.revert_t, 1)}), and nothing significant on day 2 (${n(-100 * T.revert2, 0)}%, t = ${n(T.revert2_t, 1)}). Entering a day late would have missed it.`,
+    ...(T.below >= 3 ? [`The out-of-sample residual has been below −1σ for ${T.below} days in a row, longer than its half-life. That looks more like the model drifting than a gap about to close.`] : []),
+    `The 5-day average was added after seeing how noisy the forwards were, so it has only been checked on this sample.`,
+    `The sample covers six months and one hiking cycle.`];
+  $('cmp-weak').replaceChildren(...li.map((t) => { const e = document.createElement('li'); e.textContent = t; return e; }));
+  const tr = T.trades.map((t) => `±${t.k}σ made ${t.pnl > 0 ? '+' : ''}${n(t.pnl, 1)}bp on ${t.n} trades (${t.won} won${t.open ? ', last one still open' : ''})`).join(' and ');
+  $('bt-walk').textContent = `Everything on this tab uses betas fitted on the whole window, so it looks better than live trading would. With betas refitted each day on the previous 3 months, since ${day(C.oos_from)}, entry at ${tr}, before costs. Today's out-of-sample residual is ${n(B.oos.z)}σ.`;
+}
+</script>
+<script>dash.run();</script>
+<script>
+// Tabs. #backtest or #comparison in the URL opens that tab.
+(() => {
+  const tabs = document.querySelectorAll('.rg-tab');
+  function show(name, push) {
+    document.body.classList.toggle('tab-bt', name === 'backtest');
+    document.body.classList.toggle('tab-cmp', name === 'comparison');
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
+    if (push) history.replaceState(null, '', name === 'model' ? location.pathname + location.search : '#' + name);
+    if (name === 'model') dash.run();
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab, true)));
+  document.querySelector('.rg-tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const list = [...tabs], i = list.indexOf(document.activeElement), j = (i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length;
+    list[j].focus(); show(list[j].dataset.tab, true);
+  });
+  const fromHash = () => show(['backtest', 'comparison'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'model', false);
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+<script>
+// Signal backtest: trades the levels residual at ±kσ using the page's DATA (in-sample fit).
+{
+const D=Object.fromEntries(Object.entries(dash.raw).map(([w,v])=>[w,{sigma:v.fit_levels[0].sigma,rows:v.regression_levels.map(r=>[r.date,r.actual,r.fitted,r.residual])}]));
+const $=i=>document.getElementById(i);
+const f=(v,n=2)=>(v>0.004?'+':v<-0.004?'−':'')+Math.abs(v).toFixed(n);
+const dfmt=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const EXITS=[['fv','Back inside ±0.5σ'],['1','1-day hold'],['3','3-day hold'],['5','5-day hold'],['10','10-day hold']];
+const st={win:'6m',k:2,ex:'fv',cf:false};
+const exLab=v=>v=='fv'?'At ±0.5σ':String(v)[0]=='b'?(+String(v).slice(1)?'At ±'+String(v).slice(1)+'σ':'At 0'):v+'d';
+const exName=v=>v=='fv'?'Back inside ±0.5σ':String(v)[0]=='b'?(+String(v).slice(1)?'Back inside ±'+String(v).slice(1)+'σ':'Back to 0'):v+'-day hold';
+const opts=()=>{const ex=EXITS.map(([v])=>v);if(!ex.includes(st.ex))ex.push(st.ex);const ks=[1.5,2,2.5];if(!ks.includes(st.k)){ks.push(st.k);ks.sort((a,b)=>a-b)}return [['win','Window',[['6m','6m'],['3m','3m']]],['k','Entry',ks.map(k=>[k,k+'σ'])],['ex','Exit',ex.map(v=>[v,exLab(v)])],['cf','60d band check',[[false,'Off'],[true,'On']]]]};
+function run(o){
+  const {rows,sigma}=D[o.win],n=rows.length,res=rows.map(r=>r[3]),act=rows.map(r=>r[1]),z=res.map(v=>v/sigma),bw=60;
+  const mu=[],sd=[];
+  for(let j=0;j<n;j++){if(j<bw){mu.push(null);sd.push(null);continue}
+    const w=res.slice(j-bw,j),m=w.reduce((a,b)=>a+b,0)/w.length;mu.push(m);sd.push(Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/(w.length-1)))}
+  const band=o.ex==='fv'?0.5:String(o.ex)[0]==='b'?+String(o.ex).slice(1):null,hold=band==null?+o.ex:0;let pos=0,cur=null,cum=0;const tr=[],pnl=[];
+  for(let j=0;j<n;j++){
+    if(j>0&&pos)cum+=pos*(act[j]-act[j-1]);
+    if(pos){const held=j-cur.j;let why=null;
+      if(hold){if(held>=hold)why=hold+'-day hold'}
+      else{const nm=band?'Inside ±'+band+'σ':'Back to 0';if(pos<0&&z[j]<=band)why=nm;if(pos>0&&z[j]>=-band)why=nm;
+        if(pos<0&&z[j]>=Math.max(3,cur.z+1))why='Stop';if(pos>0&&z[j]<=Math.min(-3,cur.z-1))why='Stop';
+        if(!why&&held>=10)why='10-day stop'}
+      if(why){Object.assign(cur,{xj:j,why,days:held,pnl:pos*(act[j]-act[cur.j])});tr.push(cur);pos=0;cur=null}
+    }else if(j>0&&Math.abs(z[j])>=o.k&&Math.abs(z[j-1])<o.k){
+      const hi=z[j]>0;
+      if(!o.cf||(sd[j]!=null&&(hi?res[j]>mu[j]+o.k*sd[j]:res[j]<mu[j]-o.k*sd[j]))){pos=hi?-1:1;cur={j,side:pos,z:z[j],d:rows[j][0]}}
+    }
+    pnl.push(cum);
+  }
+  if(cur){Object.assign(cur,{xj:null,why:'Open',days:n-1-cur.j,pnl:pos*(act[n-1]-act[cur.j])});tr.push(cur)}
+  let pk=0,dd=0;pnl.forEach(v=>{pk=Math.max(pk,v);dd=Math.min(dd,v-pk)});
+  const tot=tr.reduce((a,t)=>a+t.pnl,0);
+  return {rows,sigma,res,mu,sd,tr,pnl,dd,n,tot,z};
+}
+function months(rows,x,H){let s='',last='',px=-99;rows.forEach((r,j)=>{const m=r[0].slice(0,7);if(m!==last&&x(j)-px>34){last=m;px=x(j);const[yy,mm]=m.split('-').map(Number);s+=`<text class="rg-lab" x="${x(j)}" y="${H-4}">${new Date(yy,mm-1,1).toLocaleDateString('en-GB',{month:'short'})}</text>`}});return s}
+function grid(L,R,y,lo,hi,step){let s='';for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)s+=`<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" style="stroke:${v==0?'var(--cds-chart-axis)':'var(--cds-chart-grid)'}"/><text class="rg-lab" x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;return s}
+function draw1(R){
+  const svg=$('bt-c1'),W=svg.clientWidth||700,H=320,L=36,Rm=8,T=10,B=24,{rows,res,mu,sd,sigma,n}=R,k=st.k;
+  const band=[];for(let j=0;j<n;j++)if(sd[j]!=null)band.push(mu[j]-k*sd[j],mu[j]+k*sd[j]);
+  const all=res.concat(band,[k*sigma,-k*sigma]),lo=Math.min(...all)-.3,hi=Math.max(...all)+.3;
+  const x=j=>L+(W-L-Rm)*j/(n-1),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+  let s=grid(L,W-Rm,y,lo,hi,1);
+  const idx=[...Array(n).keys()].filter(j=>sd[j]!=null);
+  if(idx.length)s+=`<path d="M${idx.map(j=>x(j)+','+y(mu[j]+k*sd[j])).join('L')}L${idx.slice().reverse().map(j=>x(j)+','+y(mu[j]-k*sd[j])).join('L')}Z" style="fill:color-mix(in srgb,var(--c0) 12%,transparent)"/>`;
+  [1,-1].forEach(g=>s+=`<line x1="${L}" x2="${W-Rm}" y1="${y(g*k*sigma)}" y2="${y(g*k*sigma)}" style="stroke:var(--cds-chart-reference);stroke-dasharray:5 4"/><text class="rg-lab" x="${W-Rm}" y="${y(g*k*sigma)+(g>0?-5:13)}" text-anchor="end">${g>0?'+':'−'}${k}σ</text>`);
+  s+=`<path d="M${res.map((v,j)=>x(j)+','+y(v)).join('L')}" style="fill:none;stroke:var(--color-fg);stroke-width:1.5"/>`;
+  R.tr.forEach(t=>{const c=t.side<0?'var(--c1)':'var(--c0)';
+    if(t.xj!=null)s+=`<line x1="${x(t.j)}" x2="${x(t.xj)}" y1="${y(res[t.j])}" y2="${y(res[t.xj])}" style="stroke:${c};stroke-width:1.5;stroke-dasharray:3 3"/><circle cx="${x(t.xj)}" cy="${y(res[t.xj])}" r="5.5" style="fill:var(--color-panel);stroke:${c};stroke-width:2.5"><title>Exit ${t.why}</title></circle>`;
+    s+=`<circle cx="${x(t.j)}" cy="${y(res[t.j])}" r="6" style="fill:${c}"><title>${t.side<0?'Receive':'Pay'} ${t.d}</title></circle>`});
+  s+=months(rows,x,H);svg.innerHTML=s;
+}
+function draw2(R){
+  const svg=$('bt-c2'),W=svg.clientWidth||700,H=200,L=36,Rm=50,T=10,B=22,{pnl,rows,n}=R;
+  const lo=Math.min(0,...pnl)-1,hi=Math.max(0,...pnl)+1,x=j=>L+(W-L-Rm)*j/(n-1),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+  let s=grid(L,W-Rm,y,lo,hi,hi-lo>20?5:2);
+  s+=`<path d="M${pnl.map((v,j)=>x(j)+','+y(v)).join('L')}" style="fill:none;stroke:var(--c0);stroke-width:2"/>`;
+  s+=`<text x="${W-Rm+6}" y="${y(pnl[n-1])+4}" style="fill:var(--color-fg);font-size:var(--cds-font-size-caption);font-weight:600">${f(pnl[n-1],1)}bp</text>`;
+  s+=months(rows,x,H);svg.innerHTML=s;
+}
+
+const opt={obj:'hit',mn:3};
+function optim(){
+  const K=[1.5,1.75,2,2.25,2.5],EX=['b0','fv','b1',...Array.from({length:10},(_,i)=>String(i+1))],res=[];
+  for(const k of K)for(const ex of EX)for(const cf of [false,true]){const r=run({win:st.win,k,ex,cf}),n=r.tr.length;if(n<opt.mn)continue;const w=r.tr.filter(t=>t.pnl>0).length;res.push({k,ex,cf,n,w,hit:w/n,tot:r.tot,avg:r.tot/n,dd:r.dd})}
+  const sc=opt.obj==='hit'?(a,b)=>b.hit-a.hit||b.tot-a.tot||b.n-a.n:(a,b)=>b.tot-a.tot||b.hit-a.hit;
+  res.sort(sc);const top=res.slice(0,10),tested=K.length*EX.length*2;
+  const sw=(key,lab,o)=>`<span class="bt-grp"><span class="bt-lab">${lab}</span><span class="rg-switch" role="group" aria-label="${lab}">${o.map(([v,l])=>`<button type="button" class="rg-seg" data-k="${key}" data-v="${v}" aria-pressed="${String(opt[key])===String(v)}">${l}</button>`).join('')}</span></span>`;
+  $('bt-optctl').innerHTML=sw('obj','Maximise',[['hit','Win rate'],['tot','Total P&L']])+sw('mn','Min trades',[[2,'2'],[3,'3'],[4,'4']]);
+  const cur=r=>r.k===st.k&&String(r.ex)===String(st.ex)&&r.cf===st.cf;
+  $('bt-opt').innerHTML='<thead><tr><th>Rank</th><th>Entry</th><th>Exit</th><th>Band check</th><th>Trades</th><th>Won</th><th>Win rate</th><th>Total P&amp;L</th><th>Avg</th><th>Max DD</th><th></th></tr></thead><tbody>'+
+   (top.length?top.map((r,i)=>`<tr${cur(r)?' style="background:var(--color-bg);font-weight:600"':''}><td>${i+1}</td><td>${r.k}σ</td><td>${exName(r.ex)}</td><td>${r.cf?'On':'Off'}</td><td>${r.n}</td><td>${r.w}</td><td>${Math.round(100*r.hit)}%</td><td>${f(r.tot,1)}bp</td><td>${f(r.avg,1)}bp</td><td>${f(r.dd,1)}bp</td><td>${cur(r)?'Shown':`<button type="button" class="rg-seg" style="border:1px solid var(--color-border-line);border-radius:6px" data-k="apply" data-v='${JSON.stringify({k:r.k,ex:r.ex,cf:r.cf})}'>Apply</button>`}</td></tr>`).join(''):'<tr><td colspan="11">No setting has that many trades.</td></tr>')+'</tbody>';
+}
+function ctl(){
+  $('bt-ctl').innerHTML=opts().map(([key,lab,opts])=>`<span class="bt-grp"><span class="bt-lab">${lab}</span><span class="rg-switch" role="group" aria-label="${lab}">${opts.map(([v,l])=>`<button type="button" class="rg-seg" data-k="${key}" data-v="${v}" aria-pressed="${String(st[key])===String(v)}">${l}</button>`).join('')}</span></span>`).join('');
+}
+function render(){
+  ctl();
+  const R=run(st),{tr,rows,sigma,n,z}=R,wins=tr.filter(t=>t.pnl>0).length;
+  const all=EXITS.map(([v,l])=>[v,l,run({...st,ex:v})]),best=all.reduce((a,b)=>b[2].tot>a[2].tot?b:a);
+  const fv=all[0][2],fixed=all.slice(1),bf=fixed.reduce((a,b)=>b[2].tot>a[2].tot?b:a);
+  $('bt-lede').innerHTML=`On the ${st.win} fit, the ±${st.k}σ rule fired <b>${fv.tr.length}</b> times. Exiting as soon as the residual is back inside ±0.5σ made <b>${f(fv.tot,1)}bp</b>, ${fv.tr.filter(t=>t.pnl>0).length} of ${fv.tr.length} winners, held ${fv.tr.length?(fv.tr.reduce((a,t)=>a+t.days,0)/fv.tr.length).toFixed(1):'–'} days on average. The best fixed hold, ${bf[0]} days, made <b>${f(bf[2].tot,1)}bp</b>${bf[2].tot>fv.tot?': the fly often keeps moving after the residual normalises, because fair value moves too':''}. Today (${dfmt(rows[n-1][0])}) the residual is <b>${f(z[n-1])}σ</b>, so there is ${Math.abs(z[n-1])>=st.k?'<b>a signal</b>':'no signal'}.`;
+  const avgH=tr.length?tr.reduce((a,t)=>a+t.days,0)/tr.length:0;
+  $('bt-tiles').innerHTML=[['Trades',tr.length],['Total P&L',f(R.tot,1)+'bp'],['Hit rate',tr.length?Math.round(100*wins/tr.length)+'%':'–'],['Avg per trade',tr.length?f(R.tot/tr.length,1)+'bp':'–'],['Avg hold',tr.length?avgH.toFixed(1)+'d':'–'],['Max drawdown',f(R.dd,1)+'bp']].map(([k,v])=>`<div class="rg-tile"><div class="rg-tile-k">${k}</div><div class="rg-tile-v">${v}</div></div>`).join('');
+  $('bt-c1sub').textContent=`σ = ${sigma}bp on the ${st.win} fit, so ±${st.k}σ = ±${(st.k*sigma).toFixed(2)}bp. Filled dots are entries and rings are exits, under: ${exName(st.ex).toLowerCase()}.`;
+  const mx=Math.max(...all.map(a=>Math.abs(a[2].tot)),1),neg=all.some(a=>a[2].tot<0),z0=neg?50:0,sc=neg?50:100;
+  $('bt-bars').innerHTML=all.map(([v,l,r])=>{const w=Math.abs(r.tot)/mx*sc,left=r.tot>=0?z0:z0-w;return `<button type="button" class="bt-bar" data-k="ex" data-v="${v}" aria-pressed="${st.ex===v}"><span>${l}</span><span class="bt-track"><i style="left:${left}%;width:${w}%"></i>${neg?'<b style="left:50%"></b>':''}</span><span class="bt-v ${r.tot<0?'bt-neg':''}">${f(r.tot,1)}bp</span><span class="bt-h">${r.tr.filter(t=>t.pnl>0).length} of ${r.tr.length} won</span></button>`}).join('');
+  const ents=[...new Set(all.flatMap(a=>a[2].tr.map(t=>t.d)))].sort();
+  $('bt-mx').innerHTML='<thead><tr><th>Entry</th><th>Side</th>'+EXITS.map(([v])=>`<th>${v=='fv'?'±0.5σ':v+'d'}</th>`).join('')+'</tr></thead><tbody>'+ents.map(d=>{const t0=all.flatMap(a=>a[2].tr).find(t=>t.d===d);return `<tr><td>${dfmt(d)}</td><td class="${t0.side<0?'bt-rec':'bt-pay'}">${t0.side<0?'Receive':'Pay'}</td>`+all.map(([v,l,r])=>{const t=r.tr.find(t=>t.d===d);return `<td class="${t&&t.pnl<0?'bt-neg':''}">${t?f(t.pnl)+(t.why==='Open'?'*':''):'<span style="color:var(--color-fg-muted)">skipped</span>'}</td>`}).join('')+'</tr>'}).join('')+'<tr><td><b>Total</b></td><td></td>'+all.map(([v,l,r])=>`<td><b>${f(r.tot,1)}</b></td>`).join('')+'</tr></tbody>';
+  $('bt-mxnote').textContent='Skipped: a signal that fired while an earlier trade was still on. * still open, marked at the last close.';
+  $('bt-tt').innerHTML='<thead><tr><th>Entry</th><th>Side</th><th>Fly in</th><th>Residual z</th><th>Exit</th><th>Fly out</th><th>Reason</th><th>Days</th><th>P&amp;L, bp</th></tr></thead><tbody>'+(tr.length?tr.map(t=>`<tr><td>${dfmt(t.d)}</td><td class="${t.side<0?'bt-rec':'bt-pay'}">${t.side<0?'Receive':'Pay'}</td><td>${rows[t.j][1].toFixed(2)}</td><td>${f(t.z)}σ</td><td>${t.xj!=null?dfmt(rows[t.xj][0]):'Open'}</td><td>${(t.xj!=null?rows[t.xj][1]:rows[n-1][1]).toFixed(2)}</td><td>${t.why}</td><td>${t.days}</td><td class="${t.pnl<0?'bt-neg':''}"><b>${f(t.pnl)}</b></td></tr>`).join(''):'<tr><td colspan="9">No signals with these settings.</td></tr>')+'</tbody>';
+  optim();
+  draw1(R);draw2(R);
+}
+document.getElementById('bt-section').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k,v=b.dataset.v;if(k==='apply'){Object.assign(st,JSON.parse(v));}else if(k==='obj'||k==='mn'){opt[k]=k==='mn'?+v:v}else st[k]=k==='k'?+v:k==='cf'?v==='true':v;render()});
+render();
+let tm;const ro=new ResizeObserver(()=>{clearTimeout(tm);tm=setTimeout(render,80)});ro.observe($('bt-c1'));
+}
+</script>
+<script>
+(() => {
+  const page = document.querySelector('.rg-page');
+  const steps = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5];
+  const out = document.getElementById('rg-zoom-out'), inn = document.getElementById('rg-zoom-in');
+  const reset = document.getElementById('rg-zoom-reset'), lab = document.getElementById('rg-zoom-val');
+  let z = 1;
+  try { const s = +localStorage.getItem('rg-page-zoom'); if (steps.includes(s)) z = s; } catch (e) {}
+  window.pageZoom = () => z;
+  function apply(nz) {
+    z = nz;
+    page.style.zoom = z === 1 ? '' : String(z);
+    lab.textContent = Math.round(z * 100) + '%';
+    out.disabled = z <= steps[0];
+    inn.disabled = z >= steps[steps.length - 1];
+    reset.disabled = z === 1;
+    try { localStorage.setItem('rg-page-zoom', String(z)); } catch (e) {}
+    dash.run();
+  }
+  const step = (dir) => {
+    const i = steps.indexOf(z);
+    const j = Math.max(0, Math.min(steps.length - 1, (i < 0 ? steps.indexOf(1) : i) + dir));
+    if (steps[j] !== z) apply(steps[j]);
+  };
+  out.addEventListener('click', () => step(-1));
+  inn.addEventListener('click', () => step(1));
+  reset.addEventListener('click', () => apply(1));
+  document.addEventListener('keydown', (ev) => {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); step(1); }
+    else if (ev.key === '-' || ev.key === '_') { ev.preventDefault(); step(-1); }
+    else if (ev.key === '0') { ev.preventDefault(); apply(1); }
+  });
+  apply(z);
+})();
+</script>
+</main>
+</body>
+</html>

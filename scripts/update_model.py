@@ -1,0 +1,101 @@
+"""Rebuild the figures in index.html from a Bloomberg export.
+
+Usage: python scripts/update_model.py data.xlsx index.html [END_DATE]
+
+The workbook has date/value column pairs with the series name in row 2. Columns are found by name, so order
+does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y/4y1y 6s (bp), ECB pricing (bp).
+1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
+Windows: 3m and 6m back from END_DATE. Rows with a missing input are dropped.
+
+Rewrites two blocks: DATA (the recommended model) and COMPARE (every specification, see compare_specs.py).
+"""
+import json, math, re, sys, warnings
+import openpyxl
+
+import numpy as np, pandas as pd, statsmodels.api as sm
+from statsmodels.stats.outliers_influence import variance_inflation_factor as vif
+from statsmodels.stats.diagnostic import acorr_breusch_godfrey, het_breuschpagan
+from statsmodels.stats.stattools import durbin_watson, jarque_bera
+from statsmodels.tsa.stattools import coint
+warnings.filterwarnings('ignore',category=FutureWarning)
+SMOOTH=5  # trailing average (days) on the forward fly: past and current days only, so no look-ahead
+TERMS=['1y1y 6s','1y1y/2y1y/3y1y 6s (5d avg)']
+SERIES={'2s5s10s6s':'y','1y1y6s':'F','1y1y/2y1y/3y1y6s':'A','2y1y/3y1y/4y1y6s':'B','ecbpricing':'E'}
+R={"Engle-Granger cointegration p-value (1 lag)":"Below 0.05: residual is stationary, so the levels relationship is not spurious",
+"Engle-Granger p-value (lags picked by AIC)":"Same test with many lags; weak on short samples. If it disagrees with the 1-lag test, treat cointegration as uncertain",
+"Durbin-Watson":"Near 2 means no autocorrelation; well below 2 means plain t-stats are overstated (see Newey-West t)",
+"Breusch-Godfrey p-value (5 lags)":"Below 0.05: serial correlation in residuals",
+"Breusch-Pagan p-value":"Below 0.05: heteroskedastic residuals",
+"Jarque-Bera p-value":"Below 0.05: residuals not normal, so read the 2-sigma bands with care",
+"Residual AR(1) coefficient":"Positive and large: residual persists; negative: daily residuals partly reverse the next day",
+"Residual half-life (days)":"How long a gap to fair value takes to halve; blank when the residual does not persist",
+"Out-of-sample RMSE, last third of window (bp)":"Compare with the standard error of regression: much higher means the coefficients drift"}
+r=lambda v,n: None if v is None or (isinstance(v,float) and not math.isfinite(v)) else round(float(v),n)
+def fit(y,X,lev,levels_df):
+  Xc=sm.add_constant(X); m=sm.OLS(y,Xc).fit(); h=m.get_robustcov_results('HAC',maxlags=5)
+  df=m.df_resid; coefs=[]
+  for i,t in enumerate(['Intercept']+TERMS):
+    row=dict(term=t,coef=r(m.params.iloc[i],4),se=r(m.bse.iloc[i],4),t=r(m.tvalues.iloc[i],2),p=r(m.pvalues.iloc[i],4),t_hac=r(h.tvalues[i],2),vif=None,r2_alone=None,partial_r2=None,sd_move_bp=None,contrib_bp=None)
+    if i:
+      b=m.params.iloc[i]; tv=m.tvalues.iloc[i]
+      row.update(vif=r(vif(Xc.values,i),2),r2_alone=r(sm.OLS(y,sm.add_constant(X[t])).fit().rsquared,3),partial_r2=r(tv**2/(tv**2+df),3),
+        sd_move_bp=r(abs(b)*X[t].std(),2),contrib_bp=r(b*(levels_df[t].iloc[-1]-levels_df[t].iloc[0]),2))
+    coefs.append(row)
+  e=m.resid
+  rows=[dict(date=d,actual=r(y[d],2),fitted=r(m.fittedvalues[d],2),residual=r(e[d],2),level=r(levels_df.y[d],2)) for d in y.index]
+  ar1=sm.OLS(e.values[1:],sm.add_constant(e.values[:-1])).fit().params[1]
+  hl=-math.log(2)/math.log(ar1) if 0<ar1<1 else None
+  k=int(len(y)*2/3); mo=sm.OLS(y.iloc[:k],Xc.iloc[:k]).fit(); oos=np.sqrt(((y.iloc[k:]-mo.predict(Xc.iloc[k:]))**2).mean())
+  diag=[]
+  if lev:
+    diag+= [("Engle-Granger cointegration p-value (1 lag)",r(coint(y,X,maxlag=1,autolag=None)[1],4)),("Engle-Granger p-value (lags picked by AIC)",r(coint(y,X,autolag='aic')[1],4))]
+  diag+=[("Durbin-Watson",r(durbin_watson(e),2)),("Breusch-Godfrey p-value (5 lags)",r(acorr_breusch_godfrey(m,nlags=5)[1],4)),
+    ("Breusch-Pagan p-value",r(het_breuschpagan(e,Xc)[1],4)),("Jarque-Bera p-value",r(jarque_bera(e)[1],4)),
+    ("Residual AR(1) coefficient",r(ar1,2)),("Residual half-life (days)",r(hl,1) if hl else None),("Out-of-sample RMSE, last third of window (bp)",r(oos,2))]
+  return rows,coefs,[dict(r2=r(m.rsquared,3),adj_r2=r(m.rsquared_adj,3),f=r(m.fvalue,1),sigma=r(np.sqrt(m.scale),2),n=int(m.nobs),dw=r(durbin_watson(e),2))],[dict(test=a,value=v,reading=R[a]) for a,v in diag]
+def load(p):
+  """Daily frame in bp: y = 2s5s10s, F = 1y1y 6s, A and B = the two forward flies, E = ECB pricing."""
+  ws=openpyxl.load_workbook(p,data_only=True).active
+  rows=list(ws.iter_rows(values_only=True)); heads=rows[1]; cols={}
+  for j,h in enumerate(heads):
+    key=SERIES.get(re.sub(r'\s+','',str(h or '')).lower())
+    if key is None: continue
+    s={}
+    for q in rows[2:]:
+      if q[j-1] is None or q[j] is None: continue
+      d=pd.Timestamp(q[j-1])
+      if d in s: raise SystemExit(f'{h}: {d.date()} appears twice')
+      s[d]=float(q[j])
+    cols[key]=pd.Series(s)
+  missing=[n for n,k in SERIES.items() if k not in cols]
+  if missing: raise SystemExit('Missing series: '+', '.join(missing))
+  raw=pd.DataFrame(cols).sort_index(); df=raw.dropna().copy()
+  if len(df)<len(raw): print('Dropped, a series is missing:',[str(d.date()) for d in raw.index.difference(df.index)])
+  gaps=pd.bdate_range(df.index[0],df.index[-1]).difference(df.index)
+  if len(gaps): print('Weekdays not in the file:',[str(d.date()) for d in gaps])
+  if not 0<df.F.abs().median()<20: raise SystemExit('1y1y 6s should be in %, e.g. 3.27')
+  df['F']*=100
+  return df
+def windows(end):
+  e=pd.Timestamp(end)
+  return {'3m':e-pd.DateOffset(months=3),'6m':e-pd.DateOffset(months=6)}
+def build(df,end):
+  M=pd.DataFrame({'y':df.y,TERMS[0]:df.F,TERMS[1]:df.A.rolling(SMOOTH,min_periods=1).mean()})
+  M.index=M.index.strftime('%Y-%m-%d'); out={}
+  for w,s in windows(end).items():
+    L=M.loc[s.strftime('%Y-%m-%d'):end]; D=L.diff().dropna(); o={}
+    o['regression_levels'],o['coefs_levels'],o['fit_levels'],o['diagnostics_levels']=fit(L.y,L[TERMS],True,L)
+    o['regression_changes'],o['coefs_changes'],o['fit_changes'],o['diagnostics_changes']=fit(D.y,D[TERMS],False,L)
+    out[w]=o
+  return out
+def write_block(s,name,obj):
+  i=s.index(f'const {name} = ')+len(f'const {name} = '); _,n=json.JSONDecoder().raw_decode(s[i:])
+  return s[:i]+json.dumps(obj,separators=(',',':'),allow_nan=False)+s[i+n:]
+if __name__=='__main__':
+  from compare_specs import compare
+  xlsx,html=sys.argv[1:3]; df=load(xlsx)
+  end=sys.argv[3] if len(sys.argv)>3 else str(df.index[-1].date())
+  df=df.loc[:end]; end=str(df.index[-1].date())
+  s=open(html,encoding='utf-8').read()
+  s=write_block(write_block(s,'DATA',build(df,end)),'COMPARE',compare(df,end))
+  open(html,'w',encoding='utf-8').write(s); print('Updated to',end)

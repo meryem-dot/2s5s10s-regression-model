@@ -1,0 +1,31 @@
+# 2s5s10s 6s regression model
+
+Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regressed on 1y1y 6s and the 5-day average of the 1y1y/2y1y/3y1y 6s forward fly, in levels and daily changes, over 3-month and 6-month windows. Figures are a snapshot as of 22 Dec 2026.
+
+The page is a single self-contained `index.html` (d3 loads from cdnjs). It has three tabs:
+
+- **Regression model:** equation, fit, residuals and diagnostics.
+- **Signal backtest** (`#backtest`): trades the levels residual at ±kσ, receive above and pay below. It uses the in-sample fit, so the results look better than a live strategy would. A walk-forward check is quoted under the headline.
+- **Model comparison** (`#comparison`): every specification on the same dates, with out-of-sample errors, overlap tests, the reason for the choice and its weaknesses.
+
+1y1y ESTR is not used anywhere. The update script skips it if it is in the file.
+
+## Launch it
+
+- **Locally:** open `index.html` in a browser.
+- **GitHub Pages:** Settings → Pages → Source: *Deploy from a branch* → `main`, `/ (root)` → Save. On a free GitHub plan the repo must be public.
+
+## Update the data
+
+Export the series as date/value column pairs, with the names in row 2: `2s5s10s 6s` (bp), `1y1y 6s` (%), `1y1y/2y1y/3y1y 6s` (bp), `2y1y/3y1y/4y1y 6s` (bp) and `ECB pricing` (bp). Include at least 126 trading days before the end date. Then run:
+
+```
+pip install -r requirements.txt
+python scripts/update_model.py data.xlsx index.html
+```
+
+This refits both windows and every specification, and rewrites the `DATA` and `COMPARE` blocks and the dates on the page. Change the date at the top of this file by hand.
+
+After each ECB meeting, add the following Monday to `ROLLS` in `scripts/compare_specs.py`. The ECB series jumps on those days. This affects only the "roll-adjusted" comparison rows, not the recommended model.
+
+Keep the Bloomberg file out of the repo (`.gitignore` blocks .xlsx and .csv).
