@@ -1,6 +1,6 @@
 # 2s5s10s 6s regression model
 
-Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regressed on 1y1y 6s and the 5-day average of the 1y1y/2y1y/3y1y 6s forward fly, in levels and daily changes, over 3-month and 6-month windows. Figures are a snapshot as of 22 Dec 2026.
+Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regressed on 1y1y 6s, the 5-day average of the 1y1y/2y1y/3y1y 6s forward fly and US 2s5s10s, in levels and daily changes, over 3-month and 6-month windows. Figures are a snapshot as of 22 Dec 2026.
 
 The page is a single self-contained `index.html` (d3 loads from cdnjs). It has three tabs:
 
@@ -17,7 +17,7 @@ The page is a single self-contained `index.html` (d3 loads from cdnjs). It has t
 
 ## Update the data
 
-Export the series as date/value column pairs, with the names in row 2: `2s5s10s 6s` (bp), `1y1y 6s` (%), `1y1y/2y1y/3y1y 6s` (bp), `2y1y/3y1y/4y1y 6s` (bp) and `ECB pricing` (bp). Include at least 126 trading days before the end date. Then run:
+Export the series as date/value column pairs, with the names in row 2: `2s5s10s 6s` (bp), `1y1y 6s` (%), `1y1y/2y1y/3y1y 6s` (bp), `2y1y/3y1y/4y1y 6s` (bp), `ECB pricing` (bp) and `2s5s10s us` (bp). Each column is matched on its own dates, and US holidays are dropped. Include at least 126 trading days before the end date. Then run:
 
 ```
 pip install -r requirements.txt

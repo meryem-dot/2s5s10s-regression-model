@@ -3,9 +3,9 @@
 Usage: python scripts/update_model.py data.xlsx index.html [END_DATE]
 
 The workbook has date/value column pairs with the series name in row 2. Columns are found by name, so order
-does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y/4y1y 6s (bp), ECB pricing (bp).
+does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y/4y1y 6s (bp), ECB pricing (bp), 2s5s10s us (bp). Each column is matched on its own dates.
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
-Windows: 3m and 6m back from END_DATE. Rows with a missing input are dropped.
+Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
 Rewrites two blocks: DATA (the recommended model) and COMPARE (every specification, see compare_specs.py).
 """
@@ -19,8 +19,9 @@ from statsmodels.stats.stattools import durbin_watson, jarque_bera
 from statsmodels.tsa.stattools import coint
 warnings.filterwarnings('ignore',category=FutureWarning)
 SMOOTH=5  # trailing average (days) on the forward fly: past and current days only, so no look-ahead
-TERMS=['1y1y 6s','1y1y/2y1y/3y1y 6s (5d avg)']
-SERIES={'2s5s10s6s':'y','1y1y6s':'F','1y1y/2y1y/3y1y6s':'A','2y1y/3y1y/4y1y6s':'B','ecbpricing':'E'}
+TERMS=['1y1y 6s','1y1y/2y1y/3y1y 6s (5d avg)','US 2s5s10s']
+SERIES={'2s5s10s6s':'y','1y1y6s':'F','1y1y/2y1y/3y1y6s':'A','2y1y/3y1y/4y1y6s':'B','ecbpricing':'E','2s5s10sus':'U'}
+LENGTHS=(2,3,5,7,10)  # other averages, for the sensitivity table
 R={"Engle-Granger cointegration p-value (1 lag)":"Below 0.05: residual is stationary, so the levels relationship is not spurious",
 "Engle-Granger p-value (lags picked by AIC)":"Same test with many lags; weak on short samples. If it disagrees with the 1-lag test, treat cointegration as uncertain",
 "Durbin-Watson":"Near 2 means no autocorrelation; well below 2 means plain t-stats are overstated (see Newey-West t)",
@@ -54,7 +55,8 @@ def fit(y,X,lev,levels_df):
     ("Residual AR(1) coefficient",r(ar1,2)),("Residual half-life (days)",r(hl,1) if hl else None),("Out-of-sample RMSE, last third of window (bp)",r(oos,2))]
   return rows,coefs,[dict(r2=r(m.rsquared,3),adj_r2=r(m.rsquared_adj,3),f=r(m.fvalue,1),sigma=r(np.sqrt(m.scale),2),n=int(m.nobs),dw=r(durbin_watson(e),2))],[dict(test=a,value=v,reading=R[a]) for a,v in diag]
 def load(p):
-  """Daily frame in bp: y = 2s5s10s, F = 1y1y 6s, A and B = the two forward flies, E = ECB pricing."""
+  """Daily frame in bp: y = 2s5s10s, F = 1y1y 6s, A and B = the two forward flies, E = ECB pricing, U = US 2s5s10s.
+  A5 and B5 are 5-day averages of the flies, U1 is the previous US close."""
   ws=openpyxl.load_workbook(p,data_only=True).active
   rows=list(ws.iter_rows(values_only=True)); heads=rows[1]; cols={}
   for j,h in enumerate(heads):
@@ -69,9 +71,13 @@ def load(p):
     cols[key]=pd.Series(s)
   missing=[n for n,k in SERIES.items() if k not in cols]
   if missing: raise SystemExit('Missing series: '+', '.join(missing))
-  raw=pd.DataFrame(cols).sort_index(); df=raw.dropna().copy()
+  raw=pd.DataFrame(cols).sort_index()
+  # Averages run on the EUR calendar, before US holidays are dropped.
+  for k in LENGTHS: raw[f'A{k}']=raw.A.dropna().rolling(k,min_periods=1).mean()
+  raw['B5']=raw.B.dropna().rolling(SMOOTH,min_periods=1).mean(); raw['U1']=raw.U.ffill().shift(1).fillna(raw.U)
+  df=raw.dropna().copy()
   if len(df)<len(raw): print('Dropped, a series is missing:',[str(d.date()) for d in raw.index.difference(df.index)])
-  gaps=pd.bdate_range(df.index[0],df.index[-1]).difference(df.index)
+  gaps=pd.bdate_range(raw.index[0],raw.index[-1]).difference(raw.index)
   if len(gaps): print('Weekdays not in the file:',[str(d.date()) for d in gaps])
   if not 0<df.F.abs().median()<20: raise SystemExit('1y1y 6s should be in %, e.g. 3.27')
   df['F']*=100
@@ -80,7 +86,7 @@ def windows(end):
   e=pd.Timestamp(end)
   return {'3m':e-pd.DateOffset(months=3),'6m':e-pd.DateOffset(months=6)}
 def build(df,end):
-  M=pd.DataFrame({'y':df.y,TERMS[0]:df.F,TERMS[1]:df.A.rolling(SMOOTH,min_periods=1).mean()})
+  M=pd.DataFrame({'y':df.y,TERMS[0]:df.F,TERMS[1]:df[f'A{SMOOTH}'],TERMS[2]:df.U})
   M.index=M.index.strftime('%Y-%m-%d'); out={}
   for w,s in windows(end).items():
     L=M.loc[s.strftime('%Y-%m-%d'):end]; D=L.diff().dropna(); o={}
