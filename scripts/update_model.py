@@ -8,6 +8,7 @@ does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
 Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
+With --macro FILE, also rewrites MACRO (the macro tab, see macro.py).
 Rewrites six blocks: DATA (the recommended model), DATA_ALT (the same without the 5-day average), HISTORY (the component chart), MOMENTUM (the moving averages), COMPARE (the comparison tab, see PAGE in compare_specs.py)
 and LONG (the 2-year tab, see long_test.py), which uses the whole file. The first two use only the last 6 months.
 """
@@ -131,13 +132,18 @@ def write_block(s,name,obj):
 if __name__=='__main__':
   from compare_specs import compare,page
   from long_test import long_test,WINDOW
-  xlsx,html=sys.argv[1:3]; df=load(xlsx)
-  end=sys.argv[3] if len(sys.argv)>3 else str(df.index[-1].date())
+  args=sys.argv[1:]; extra=None
+  if '--macro' in args: i=args.index('--macro'); extra=args[i+1]; del args[i:i+2]
+  xlsx,html=args[:2]; df=load(xlsx)
+  end=args[2] if len(args)>2 else str(df.index[-1].date())
   df=df.loc[:end]; end=str(df.index[-1].date())
   s=open(html,encoding='utf-8').read()
   if len(df)>WINDOW+63: s=write_block(s,'LONG',long_test(df))
   else: print('Under 9 months of data: the 2-year tab keeps its previous figures')
   s=write_block(write_block(s,'HISTORY',history(df)),'MOMENTUM',momentum(df,end))
+  if extra:
+    from macro import macro
+    s=write_block(s,'MACRO',macro(df,extra,end))
   df=df.loc[windows(end)['6m']-pd.Timedelta(days=6):]  # a few days before the window, so the first change exists
   s=write_block(write_block(write_block(s,'DATA',build(df,end)),'DATA_ALT',build(df,end,ALT)),'COMPARE',page(compare(df,end)))
   open(html,'w',encoding='utf-8').write(s); print('Updated to',end)
