@@ -119,6 +119,8 @@ body:not(.tab-long) #long-section{display:none}
 .cx-bar,.cx-keys{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm) var(--cds-gap-md)}.cx-bar .rg-switch{margin-top:0;flex-wrap:wrap}.cx-bar .rg-seg{min-height:36px}.cx-bar .rg-seg:disabled{opacity:.4;cursor:default}
 .cx-key{font:inherit;font-size:var(--cds-font-size-caption);display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 10px;border:1px solid var(--color-border-line);border-radius:999px;background:none;color:var(--color-fg);cursor:pointer}
 .cx-key[aria-pressed=false]{color:var(--color-fg-muted)}.cx-key[aria-pressed=false] .cx-sw{opacity:.3}.cx-key:focus-visible{outline:2px solid var(--c0);outline-offset:2px}
+.cx-dates{display:flex;flex-wrap:wrap;align-items:center;gap:var(--cds-gap-sm) var(--cds-gap-md);margin-top:var(--cds-gap-sm)}.cx-dates .rg-switches{margin-top:0}.cx-dates label{display:inline-flex;align-items:center;gap:6px;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.cx-dates input{font:inherit;min-height:34px;padding:4px 8px;border:1px solid var(--color-border-line);border-radius:var(--cds-radius);background:var(--color-panel);color:var(--color-fg);color-scheme:light dark}.cx-dates input:focus-visible{outline:2px solid var(--c0);outline-offset:1px}#comp-msg:empty{display:none}
 #cx-main{min-height:0}.cx-strip svg{display:block;width:100%;touch-action:none}.cx-strip .selection{fill:var(--c0);fill-opacity:.14;stroke:var(--c0)}.cx-strip .handle{fill:var(--c0);fill-opacity:.55}
 /* Signal backtest */
 .bt-bars{display:grid;gap:6px;font-size:var(--cds-font-size-caption)}
@@ -206,7 +208,9 @@ window.dash = (() => {
   <section class="rg-card" id="components">
     <h2 class="rg-h2">2. What moves it, by component</h2>
     <p class="rg-sub">Each factor's move times its beta from the levels regression. "Not explained" is the change in the residual.</p>
-    <div id="comp-ctl"></div>
+    <div class="cx-dates"><div id="comp-ctl"></div>
+      <label>From <input type="date" id="comp-from"></label><label>To <input type="date" id="comp-to"></label></div>
+    <p class="rg-sub" id="comp-msg" role="status"></p>
     <div id="comp-bars" data-draw="components"></div>
     <h3 class="rg-h3">2s5s10s and its components over time</h3>
     <div class="cx-bar" id="cx-bar"></div>
@@ -776,17 +780,21 @@ function tsHover(el, c, rows, lines) {
 }
 // What moves the fly, by component (levels). Effect = beta x change in the factor since the chosen day.
 // mode: own = one axis per line, norm = standard deviations, eff = effect in bp. off holds the hidden lines, so both views of the raw series share it.
-const comp = {base: 'peak', mode: 'own', off: {raw: null, eff: new Set()}, range: null};
+const comp = {base: 'peak', mode: 'own', off: {raw: null, eff: new Set()}, range: null, from: null, to: null};
 dash.draw('components', (el) => {
   const $ = (id) => document.getElementById(id), W = dash.raw[dash.params().window], R = W.regression_levels, H = dash.history, S = H.series, N = H.dates.length;
   const y = R.map((q) => +q.actual), last = R.length - 1, end = N - 1, first = H.dates.indexOf(R[0].date), Y = S[0].v, coef = (t) => +W.coefs_levels.find((q) => q.term === t).coef;
   // The day the move is measured from: the high, the start of the fit window, or the close before the last ECB meeting.
   const ecb = H.ecb[H.ecb.length - 1], bases = {peak: d3.maxIndex(y), start: 0, ecb: ecb ? d3.bisectLeft(R.map((q) => q.date), ecb) - 1 : -1};
   const ok = Object.keys(bases).filter((k, i, a) => bases[k] >= 0 && bases[k] < last && a.findIndex((q) => bases[q] === bases[k]) === i);
-  const use = ok.includes(comp.base) ? comp.base : ok[0], b = first + bases[use], date = H.dates.map(RG.parse), day = (i) => RG.dfmt(date[i]);
+  // Typed dates win over the buttons. A day without data uses the last close before it.
+  const near = (d) => Math.max(0, d3.bisectRight(H.dates, d) - 1), custom = comp.from != null;
+  const use = custom ? null : ok.includes(comp.base) ? comp.base : ok[0], b = custom ? near(comp.from) : first + bases[use], z = custom ? near(comp.to) : end, date = H.dates.map(RG.parse), day = (i) => RG.dfmt(date[i]);
   const seg = (items) => items.map(([a, v, on, l, dis]) => `<button type="button" class="rg-seg" data-${a}="${v}"${on == null ? '' : ` aria-pressed="${on}"`}${dis ? ' disabled' : ''}>${l}</button>`).join('');
   const lab = {peak: 'High', start: 'Start of window', ecb: 'Before last ECB meeting'}, short = d3.utcFormat('%-d %b');
   $('comp-ctl').innerHTML = `<div class="rg-switches"><div class="rg-switch" role="group" aria-label="Measure the move since">${seg(ok.map((k) => ['base', k, k === use, `${lab[k]} (${short(date[first + bases[k]])})`]))}</div></div>`;
+  [['comp-from', b], ['comp-to', z]].forEach(([id, i]) => { const q = $(id); if (!q.min) { q.min = H.dates[0]; q.max = H.dates[end]; } if (document.activeElement !== q) q.value = H.dates[i]; });
+  $('comp-msg').textContent = custom && b < first ? `The betas come from the fit window, which starts on ${day(first)}. Before that they are less reliable.` : '';
   const pal = ['var(--c1)', 'var(--c4)', 'var(--c2)', 'var(--c3)', 'var(--color-fg)'];
   const F = S.slice(1).map((f, k) => ({name: f.term, raw: f.v, model: f.model, eff: f.model ? f.v.map((x) => coef(f.term) * (x - f.v[b])) : null, color: pal[k % 5]}));
   const fly = {name: '2s5s10s 6s', raw: Y, model: true, eff: Y.map((x) => x - Y[b]), color: 'var(--c0)'}, inModel = F.filter((f) => f.model);
@@ -794,8 +802,8 @@ dash.draw('components', (el) => {
   // Opens with the fly, the first factor and ECB pricing; the rest are one click away.
   if (!comp.off.raw) comp.off.raw = new Set(F.filter((f, k) => k && !/^ECB/.test(f.name)).map((f) => f.name));
   // Bars: total move, then each part, from a shared zero.
-  const all = [fly, ...inModel, rest], at = (p) => p.eff[end], lo = Math.min(0, ...all.map(at)), hi = Math.max(0, ...all.map(at)), px = (v) => 100 * (v - lo) / (hi - lo || 1);
-  el.innerHTML = all.map((p) => { const v = at(p); return `<div class="cmp-row${p === fly ? ' cmp-cur' : ''}"><div class="cmp-top"><span>${p === fly ? `2s5s10s 6s since ${day(b)}` : p.name}${p === fly || !p.raw ? '' : ` <span class="cmp-note">moved ${RG.s2(p.raw[end] - p.raw[b])} bp</span>`}</span><span class="cmp-val">${RG.s2(v)} bp</span></div><div class="cmp-track"><i style="left:${px(Math.min(0, v))}%;width:${px(Math.max(0, v)) - px(Math.min(0, v))}%;border-radius:2px"></i><u class="cmp-zero" style="left:${px(0)}%"></u></div></div>`; }).join('');
+  const all = [fly, ...inModel, rest], at = (p) => p.eff[z] - p.eff[b], lo = Math.min(0, ...all.map(at)), hi = Math.max(0, ...all.map(at)), px = (v) => 100 * (v - lo) / (hi - lo || 1);
+  el.innerHTML = all.map((p) => { const v = at(p); return `<div class="cmp-row${p === fly ? ' cmp-cur' : ''}"><div class="cmp-top"><span>${p === fly ? `2s5s10s 6s, ${day(b)} to ${day(z)}` : p.name}${p === fly || !p.raw ? '' : ` <span class="cmp-note">moved ${RG.s2(p.raw[z] - p.raw[b])} bp</span>`}</span><span class="cmp-val">${RG.s2(v)} bp</span></div><div class="cmp-track"><i style="left:${px(Math.min(0, v))}%;width:${px(Math.max(0, v)) - px(Math.min(0, v))}%;border-radius:2px"></i><u class="cmp-zero" style="left:${px(0)}%"></u></div></div>`; }).join('');
   // Zoom: comp.range holds the first and last visible day. Without one, the chart follows the 3m / 6m switch.
   const MIN = 9, back = (m) => Math.max(0, d3.bisectLeft(date, d3.utcMonth.offset(date[end], -m)));
   const presets = {'1M': back(1), '3M': back(3), '6M': back(6), '1Y': back(12), Max: 0};
@@ -837,6 +845,7 @@ dash.draw('components', (el) => {
     if (own) {
       const tags = on.map((p, k) => ({p, x: !wide ? c.W - c.m.r + 2 : !k ? c.m.l - 46 : c.W - c.m.r + 6 + (k - 1) * AX, y: c.y(val.get(p)[i1])})).sort((a, z) => a.y - z.y);
       if (!wide) tags.forEach((t, k) => { if (k) t.y = Math.max(t.y, tags[k - 1].y + 20); });
+      if (!wide) d3.range(tags.length - 1, -1, -1).forEach((k) => { tags[k].y = Math.min(tags[k].y, k === tags.length - 1 ? bot - 9 : tags[k + 1].y - 20); });
       tags.forEach(({p, x, y: ty}) => { const g = c.svg.append('g').attr('transform', `translate(${x},${Math.max(top + 9, Math.min(bot - 9, ty))})`); g.append('rect').attr('y', -9).attr('width', 44).attr('height', 18).attr('rx', 3).style('fill', 'var(--color-panel)').style('stroke', p.color).attr('stroke-width', 1.5); g.append('text').attr('x', 22).attr('y', 4).attr('text-anchor', 'middle').style('fill', 'var(--color-fg)').style('font-size', '12px').text(RG.f1(p.raw[i1])); });
     }
     tsHover(box, c, rows, (q) => on.map((p) => [p.name, own ? RG.f2(p.raw[q.i]) + ' bp' : !eff ? `${RG.f2(p.raw[q.i])} bp (${RG.s2(val.get(p)[q.i])}σ)` : RG.s2(p.eff[q.i]) + ' bp']));
@@ -865,9 +874,16 @@ dash.draw('components', (el) => {
     });
     strip = svg.append('g').call(brush);
   })();
+  const typed = () => {
+    const f = $('comp-from'), t = $('comp-to'); if (!f.value || !t.value || !f.validity.valid || !t.validity.valid) return;
+    const i = near(f.value), j = near(t.value);
+    if (i >= j) { $('comp-msg').textContent = 'The From date must be before the To date.'; return; }
+    comp.from = f.value; comp.to = t.value; comp.range = j - i >= MIN ? [i, j] : [Math.max(0, Math.min(i, end - MIN)), Math.max(0, Math.min(i, end - MIN)) + MIN]; dash.run();
+  };
+  ['comp-from', 'comp-to'].forEach((id) => { $(id).onchange = typed; $(id).onblur = () => { if ($(id).validity.valid && $('comp-msg').textContent !== 'The From date must be before the To date.') $(id).value = H.dates[id === 'comp-from' ? b : z]; }; });
   $('components').onclick = (ev) => {
     const q = ev.target.closest('button'); if (!q) return; const d = q.dataset;
-    if (d.base) { comp.base = d.base; dash.run(); $('comp-ctl').querySelector(`[data-base="${d.base}"]`).focus(); }
+    if (d.base) { comp.base = d.base; if (comp.from != null) comp.range = null; comp.from = comp.to = null; dash.run(); $('comp-ctl').querySelector(`[data-base="${d.base}"]`).focus(); }
     else if (d.mode) { comp.mode = d.mode; view(); }
     else if (d.span) { comp.range = [presets[d.span], end]; view(); }
     else if (d.zoom) { if (d.zoom === 'reset') { comp.range = null; view(); } else scale(d.zoom === 'in' ? 0.5 : 2); }
