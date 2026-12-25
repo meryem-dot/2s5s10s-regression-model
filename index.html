@@ -97,7 +97,7 @@ body:not(.tab-cmp) #cmp-section{display:none}
 #long-section,#mom-section,#mac-section{display:contents}#long-section .rg-chart,#mom-section .rg-chart,#mac-section .rg-chart{min-height:0}
 body:not(.tab-long) #long-section,body:not(.tab-mom) #mom-section,body:not(.tab-macro) #mac-section{display:none}
 #mac-section .mac-r{top:-3px;height:20px;background:color-mix(in srgb,var(--c1) 30%,transparent)}.mac-band{display:inline-block;width:18px;height:10px;background:color-mix(in srgb,var(--c1) 30%,transparent)}
-#mom-gap{min-height:220px}#mom-section .cx-keys{margin:var(--cds-gap-md) 0}.mom-row{display:block;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:0 0 0 10px;cursor:pointer}.mom-row[aria-pressed=true]{border-left-color:var(--c0)}.mom-row:focus-visible{outline:2px solid var(--c0);outline-offset:2px}.mom-row .cmp-track i{border-radius:0}.mom-row .cmp-track u{border-left:1px solid var(--cds-chart-reference)}
+.grade-track{background:var(--cds-chart-grid);border-radius:4px}.grade-track i{background:var(--c0)!important}#mom-gap{min-height:220px}#mom-section .cx-keys{margin:var(--cds-gap-md) 0}.mom-row{display:block;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:0 0 0 10px;cursor:pointer}.mom-row[aria-pressed=true]{border-left-color:var(--c0)}.mom-row:focus-visible{outline:2px solid var(--c0);outline-offset:2px}.mom-row .cmp-track i{border-radius:0}.mom-row .cmp-track u{border-left:1px solid var(--cds-chart-reference)}
 .cmp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:var(--cds-gap-xl);margin-top:var(--cds-gap-sm)}
 .cmp-two{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
 .cmp-panel{min-width:0}.cmp-panel h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0 0 6px}
@@ -284,6 +284,9 @@ window.dash = (() => {
 
   <section class="rg-card" id="diagnostics-levels">
     <h2 class="rg-h2">6. Diagnostics</h2>
+    <p class="rg-lede" id="grade-total"></p>
+    <p class="rg-sub">A scoring made for this page, not a standard test. Each check earns points between a poor level and a good one, and more important checks weigh more. It grades the model, not today's trade.</p>
+    <div id="grade" data-draw="grade"></div>
     <div class="rg-tablewrap"><table class="rg-table" data-source="diagnostics_levels">
       <thead><tr><th>Test</th><th>Value</th><th class="rg-wrap">How to read it</th></tr></thead>
       <tbody data-draw="diagtbl" data-mode="levels"></tbody></table></div>
@@ -656,6 +659,24 @@ dash.draw('diagtbl', (tb) => {
   const s = dash.data(src(tb, 'diagnostics'));
   if (s.status !== 'ok') { tb.replaceChildren(); return; }
   cells(tb, s.data, (r) => [[r.test], [r.value == null ? '–' : String(r.value)], [r.reading, 'rg-wrap']]);
+});
+// Grade out of 100 for the levels model. Each check goes from 0 at its poor level to full points at its good level, in a straight line.
+dash.draw('grade', (el) => {
+  const W = dash.raw[dash.params().window], fit = W.fit_levels[0], betas = W.coefs_levels.slice(1), L = dash.long.models;
+  const test = (t) => W.diagnostics_levels.find((q) => q.test.startsWith(t)).value, long = dash.params().fly === 'raw' ? L.find((m) => m.name.includes('no 5-day')) : L[dash.long.pick];
+  const part = (v, poor, good) => Math.max(0, Math.min(1, (v - poor) / (good - poor))), weak = d3.least(betas, (b) => Math.abs(b.t_hac)), over = d3.greatest(betas, (b) => b.vif);
+  const miss = test('Out-of-sample') / fit.sigma, eg = test('Engle-Granger cointegration'), dw = test('Durbin'), bp = test('Breusch-Pagan'), jb = test('Jarque');
+  const rows = [
+    ['Error on days it has not seen', 25, part(miss, 2.5, 1), `${RG.f1(miss)} times the error inside the sample. Full points at 1, none at 2.5.`],
+    ['Fly comes back to fair value (cointegration)', 20, part(eg, 0.2, 0.01), `p-value ${RG.f2(eg)}. Full points at 0.01, none at 0.20.`],
+    ['Betas keep their sign over 2 years', 15, part(long.flip, 0.5, 0), `The least stable beta has the other sign on ${Math.round(100 * long.flip)}% of days. None at 50%.`],
+    ['Fit (R²)', 10, part(fit.r2, 0.5, 0.95), `${RG.f3(fit.r2)}. Full points at 0.95, none at 0.50.`],
+    ['Weakest beta (Newey-West t)', 10, part(Math.abs(weak.t_hac), 1, 4), `${RG.f1(weak.t_hac)}, ${weak.term}. Full points at 4, none at 1.`],
+    ['Overlap between factors (highest VIF)', 10, part(over.vif, 10, 3), `${RG.f1(over.vif)}, ${over.term}. Full points at 3 or less, none at 10.`],
+    ['Clean residuals', 10, 0.4 * part(dw, 0.5, 1.8) + 0.3 * (bp >= 0.05) + 0.3 * (jb >= 0.05), `${dw < 1.5 ? 'Gaps last from one day to the next' : 'Little carry-over from day to day'}, their size is ${bp >= 0.05 ? 'steady' : 'not steady'}, and they are ${jb >= 0.05 ? 'close to normal' : 'not normal'}.`],
+  ].map(([name, max, p, why]) => ({name, max, pts: Math.round(max * p), why}));
+  document.getElementById('grade-total').innerHTML = `Grade: <b>${d3.sum(rows, (q) => q.pts)}/100</b> with the ${dash.params().window === '3m' ? '3-month' : '6-month'} betas.`;
+  el.innerHTML = rows.map((q) => `<div class="cmp-row"><div class="cmp-top"><span>${q.name}</span><span class="cmp-val">${q.pts}/${q.max}</span></div><div class="cmp-track grade-track"><i style="width:${100 * q.pts / q.max}%"></i></div><div class="cmp-note">${q.why}</div></div>`).join('');
 });
 dash.draw('ychart', (el) => {
   const id = src(el, 'regression');
