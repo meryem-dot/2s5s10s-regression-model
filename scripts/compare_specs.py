@@ -15,9 +15,10 @@ TRAIN=63
 NAMES=um.NAMES
 SPECS=[('F',),('E',),('A',),('B',),('F','A'),('F','B'),('E','A'),('E','B'),   # the requested grid
   ('U',),('F','U'),('E','U'),('F','A','U'),('F','B','U'),('E','A','U'),('E','B','U')]   # and the same with US 2s5s10s
-EXTRA=[('F','A5'),('F','B5'),('Er',),('Er','A5'),('F','A5','U'),('F','B5','U'),('Er','A5','U'),('F','A5','U1')]                             # fixes for quote noise and the ECB roll
+EXTRA=[('F','A5'),('F','B5'),('Er',),('Er','A5'),('F','A5','U'),('F','B5','U'),('Er','A5','U'),('F','A5','U1'),('E','A5','U'),('E','B5','U'),('Er','B5','U')]                             # fixes for quote noise and the ECB roll
 WITH_X=[('X',)]+[c+('X',) for c in SPECS+EXTRA]  # every row again with the 6m Euribor fixing
-SHORT=['F','F+A5','F+X','F+A5+U','F+A5+X','F+A5+U+X']
+# The page's comparison tab: the two front-end factors with the two forward flies, always with US and the fixing.
+PAGE=[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
 r=um.r
 def frame(df):
   d=df.copy()
@@ -48,9 +49,9 @@ def one(d,D,c,wins,end):
       m=ols(Y,c); h=m.get_robustcov_results('HAC',maxlags=5); X=sm.add_constant(Y[list(c)]).values
       q=dict(r2=r(m.rsquared,3),sigma=r(math.sqrt(m.scale),2),b=[r(v,3) for v in m.params.iloc[1:]],nw=[r(v,1) for v in h.tvalues[1:]],
         vif=r(max(vif(X,i) for i in range(1,X.shape[1])),2),n=int(m.nobs),adj=r(m.rsquared_adj,3),f=r(m.fvalue,1),
-        coefs=[dict(term='Intercept' if i==0 else NAMES[c[i-1]],b=r(m.params.iloc[i],4),se=r(m.bse.iloc[i],4),t=r(m.tvalues.iloc[i],2),p=r(m.pvalues.iloc[i],4),nw=r(h.tvalues[i],2),vif=r(vif(X,i),2) if i else None) for i in range(X.shape[1])])
+        coefs=[dict(term='Intercept' if i==0 else NAMES[c[i-1]],b=r(m.params.iloc[i],4),se=r(m.bse.iloc[i],4),t=r(m.tvalues.iloc[i],2),p=r(m.pvalues.iloc[i],4),nw=r(h.tvalues[i],2),hse=r(h.bse[i],4),vif=r(vif(X,i),2) if i else None) for i in range(X.shape[1])])
       if tag=='lev':
-        q.update(eg=r(coint(Y.y,Y[list(c)],maxlag=1,autolag=None)[1],2),hl=r(halflife(m.resid),1),fair=r(m.fittedvalues.iloc[-1],2),resid=r(m.resid.iloc[-1],2),z=r(m.resid.iloc[-1]/math.sqrt(m.scale),2))
+        q.update(eg=r(coint(Y.y,Y[list(c)],maxlag=1,autolag=None)[1],2),hl=r(halflife(m.resid),1),fair=r(m.fittedvalues.iloc[-1],2),resid=r(m.resid.iloc[-1],2),z=r(m.resid.iloc[-1]/math.sqrt(m.scale),2),fit=[r(v,2) for v in m.fittedvalues])
       o[tag+w]=q
   # Changes lose the first row, so start one row earlier there: both score the same days.
   e,s,b=walk(d,c,start=TRAIN+1); ex,_,_=walk(d,c,True,start=TRAIN+1); ec,_,bc=walk(D,c)
@@ -117,11 +118,20 @@ def compare(df,end):
     smooth=[dict(k=k,roll=r(rmse(walk(d,('F','A' if k==1 else f'A{k}','X'),start=TRAIN+1)[0]),2)) for k in (1,)+um.LENGTHS],
     trades=[trade(d.y.reindex(e.index),e/s,k) for k in (1.5,2)],
     below=int((lambda v: next((i for i,x in enumerate(v[::-1]) if x>-1),len(v)))(list(e/s))))
-  short=[dict(id=i,dm=None if i==base else [r(dm(err[base][j],err[i][j]),1) for j in (0,3,1)]) for i in SHORT]
-  return dict(short=short,end=end,start6=str(d.loc[wins['6m']:].index[0].date()),start3=str(d.loc[wins['3m']:].index[0].date()),oos_from=str(e.index[0].date()),oos_n=len(e),best=best,base=base,specs=sorted(allrows,key=lambda o:o['score']),overlap=overlap(d,wins,end),tests=tests)
+  # t-stat of each model's extra error against the page's model: above 2, the page's model is clearly better.
+  for o in allrows: o['dm']=None if o['id']==best else [r(dm(err[o['id']][j],err[best][j]),1) for j in (0,3,1)]
+  return dict(end=end,start6=str(d.loc[wins['6m']:].index[0].date()),start3=str(d.loc[wins['3m']:].index[0].date()),oos_from=str(e.index[0].date()),oos_n=len(e),best=best,base=base,specs=sorted(allrows,key=lambda o:o['score']),overlap=overlap(d,wins,end),tests=tests)
+def page(R):
+  """The part of compare() that the page draws."""
+  ids=['+'.join(c) for c in PAGE]; ids=ids if R['best'] in ids else [R['best']]+ids; by={o['id']:o for o in R['specs']}; specs=[]
+  for i in ids:
+    o=by[i]; k=i.split('+'); short=k[2:]==['U','X']
+    specs.append(dict(id=i,label=' + '.join(NAMES[x].replace(' (5d avg)','').replace(', roll-adjusted','') for x in (k[:2] if short else k)),
+      **{x:o[x] for x in ('name','oos','dm','stab','flips','lev3m','lev6m','chg3m','chg6m')}))
+  return {**{x:R[x] for x in ('end','start6','start3','oos_from','oos_n','best','tests')},'specs':specs}
 if __name__=='__main__':
   df=um.load(sys.argv[1]); end=sys.argv[2] if len(sys.argv)>2 else str(df.index[-1].date()); R=compare(df,end)
   for o in R['specs']:
     print(f"{o['score']:5} {o['name']:48} asked={o['asked']!s:5} oos {o['oos']} stab {o['stab']} flips {o['flips']} ranks {o['ranks']}")
-    for w in ('lev6m','lev3m','chg6m','chg3m'): print('       ',w,o[w])
+    for w in ('lev6m','lev3m','chg6m','chg3m'): print('       ',w,{k:v for k,v in o[w].items() if k!='fit'})
   print(json.dumps(R['overlap'],indent=0)); print(json.dumps(R['tests']))

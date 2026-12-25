@@ -19,6 +19,10 @@ The page is a single self-contained `index.html` (d3 loads from cdnjs). It has t
 
 Edit `MODEL` in `scripts/update_model.py` and rerun the script. The page, equation and backtest follow.
 
+## Change the comparison tab
+
+Edit `PAGE` in `scripts/compare_specs.py`. Run that script alone to print every specification.
+
 ## Update the data
 
 Export the series as date/value column pairs, with the names in row 2: `2s5s10s 6s` (bp), `1y1y 6s` (%), `1y1y/2y1y/3y1y 6s` (bp), `2y1y/3y1y/4y1y 6s` (bp), `ECB pricing` (bp) `2s5s10s us` (bp) and `EUR006M Index` (%). Each column is matched on its own dates, and US holidays are dropped. Include at least 126 trading days before the end date. Then run:

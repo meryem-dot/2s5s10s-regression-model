@@ -7,7 +7,7 @@ does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
 Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
-Rewrites two blocks: DATA (the recommended model) and COMPARE (every specification, see compare_specs.py).
+Rewrites two blocks: DATA (the recommended model) and COMPARE (the comparison tab, see PAGE in compare_specs.py).
 """
 import json, math, re, sys, warnings
 import openpyxl
@@ -102,10 +102,10 @@ def write_block(s,name,obj):
   i=s.index(f'const {name} = ')+len(f'const {name} = '); _,n=json.JSONDecoder().raw_decode(s[i:])
   return s[:i]+json.dumps(obj,separators=(',',':'),allow_nan=False)+s[i+n:]
 if __name__=='__main__':
-  from compare_specs import compare
+  from compare_specs import compare,page
   xlsx,html=sys.argv[1:3]; df=load(xlsx)
   end=sys.argv[3] if len(sys.argv)>3 else str(df.index[-1].date())
   df=df.loc[:end]; end=str(df.index[-1].date())
   s=open(html,encoding='utf-8').read()
-  s=write_block(write_block(s,'DATA',build(df,end)),'COMPARE',compare(df,end))
+  s=write_block(write_block(s,'DATA',build(df,end)),'COMPARE',page(compare(df,end)))
   open(html,'w',encoding='utf-8').write(s); print('Updated to',end)
