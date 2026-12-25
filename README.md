@@ -1,12 +1,12 @@
 # 2s5s10s 6s regression model
 
-Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regressed on the front-end slope (1y1y 6s − 1y 6s) and a small set of other factors, in levels and daily changes, over 3-month and 6-month windows. Figures are a snapshot as of 23 Dec 2026.
+Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regressed on the front-end slope (1y1y 6s − 1y 6s) and a small set of other factors, in levels and daily changes, over 3-month and 6-month windows. Figures are a snapshot as of 24 Dec 2026.
 
 The page is a single self-contained `index.html` (d3 loads from cdnjs). It has three tabs:
 
 - **Regression model:** equation, fit, residuals and diagnostics.
 - **Signal backtest** (`#backtest`): trades the levels residual at ±kσ, receive above and pay below. It uses the in-sample fit, so the results look better than a live strategy would. A walk-forward check is quoted under the headline.
-- **Model comparison** (`#comparison`): a few models in charts (the slope with and without US 2s5s10s, then 1y1y or ECB 6s with either forward fly, all with EUR006M), with out-of-sample errors, fits, betas and overlap.
+- **Model comparison** (`#comparison`): a few models in charts (the current model with and without US 2s5s10s, a forward slope with 1y1y as duration, and 1y1y or ECB 6s with either forward fly), with out-of-sample errors, fits, betas and overlap.
 
 1y1y ESTR is not used anywhere. The update script skips it if it is in the file.
 
@@ -25,7 +25,7 @@ Edit `PAGE` in `scripts/compare_specs.py`. Run that script alone to print every 
 
 ## Update the data
 
-Export the series as date/value column pairs, with the names in row 2: `2s5s10s 6s` (bp), `1y1y 6s` (%), `1y1y/2y1y/3y1y 6s` (bp), `2y1y/3y1y/4y1y 6s` (bp), `ECB pricing` (bp), `2s5s10s us` (bp), `EUR006M Index` (%) and `1y 6s` (% or bp). Each column is matched on its own dates, and US holidays are dropped. Include at least 126 trading days before the end date. Then run:
+Export the series as date/value column pairs, with the names in row 2: `2s5s10s 6s` (bp), `1y1y 6s` (%), `1y1y/2y1y/3y1y 6s` (bp), `2y1y/3y1y/4y1y 6s` (bp), `ECB pricing` (bp), `2s5s10s us` (bp), `EUR006M Index` (%), `1y 6s` (% or bp), `1y1y/2y1y` and `1y1y/3y1y` (bp). Each column is matched on its own dates, and US holidays are dropped. Include at least 126 trading days before the end date. Then run:
 
 ```
 pip install -r requirements.txt

@@ -17,8 +17,10 @@ SPECS=[('F',),('E',),('A',),('B',),('F','A'),('F','B'),('E','A'),('E','B'),   # 
   ('U',),('F','U'),('E','U'),('F','A','U'),('F','B','U'),('E','A','U'),('E','B','U')]   # and the same with US 2s5s10s
 EXTRA=[('F','A5'),('F','B5'),('Er',),('Er','A5'),('F','A5','U'),('F','B5','U'),('Er','A5','U'),('F','A5','U1'),('E','A5','U'),('E','B5','U'),('Er','B5','U'),('S','A5'),('S','A5','U')]                             # fixes for quote noise and the ECB roll
 WITH_X=[('X',)]+[c+('X',) for c in SPECS+EXTRA]  # every row again with the 6m Euribor fixing
-# The page's comparison tab: the slope with and without US, then 1y1y or ECB with the two forward flies. All have the fixing.
-PAGE=[('S','A5','U','X'),('S','A5','X')]+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
+# A forward slope with 1y1y as the level (duration), with and without the 1y swap.
+FWD=[('P','F'),('Q','F'),('P','F','Y'),('Q','F','Y')]
+# The page's comparison tab: the model with and without US, then the forward slopes, then 1y1y or ECB with the two forward flies.
+PAGE=[('S','A5','U','X'),('S','A5','X')]+FWD+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
 r=um.r
 def frame(df):
   d=df.copy()
@@ -106,7 +108,7 @@ def trade(y,z,k,exit_at=.5):
 def compare(df,end):
   d=frame(df).loc[:end]; D=d.diff().iloc[1:]; wins=um.windows(end); rows,err={},{}
   if len(d)<2*TRAIN: raise SystemExit(f'compare_specs needs at least {2*TRAIN} days of history')
-  for c in SPECS+EXTRA+WITH_X:
+  for c in SPECS+EXTRA+WITH_X+FWD:
     o,e,ec,s,ex=one(d,D,c,wins,end); o['asked']=c in SPECS or c[:-1] in SPECS+[()]; rows[o['id']]=o; err[o['id']]=(e,ec,s,ex)
   allrows=list(rows.values()); rank(allrows)
   best,base='+'.join(um.MODEL),'F+A5'; e,ec,s,ex=err[best]; f=(d.y.diff().shift(-1)).reindex(e.index)
