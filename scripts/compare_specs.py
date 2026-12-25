@@ -17,8 +17,8 @@ SPECS=[('F',),('E',),('A',),('B',),('F','A'),('F','B'),('E','A'),('E','B'),   # 
   ('U',),('F','U'),('E','U'),('F','A','U'),('F','B','U'),('E','A','U'),('E','B','U')]   # and the same with US 2s5s10s
 EXTRA=[('F','A5'),('F','B5'),('Er',),('Er','A5'),('F','A5','U'),('F','B5','U'),('Er','A5','U'),('F','A5','U1'),('E','A5','U'),('E','B5','U'),('Er','B5','U'),('S','A5'),('S','A5','U')]                             # fixes for quote noise and the ECB roll
 WITH_X=[('X',)]+[c+('X',) for c in SPECS+EXTRA]  # every row again with the 6m Euribor fixing
-# A forward slope with 1y1y as the level (duration), with and without the 1y swap.
-FWD=[('P','F'),('Q','F'),('P','F','Y'),('Q','F','Y')]
+# A forward slope with 1y1y as the level (duration), with or without US or the 1y swap.
+FWD=[('P','F','U'),('P','F'),('Q','F'),('P','F','Y'),('Q','F','Y')]
 # The page's comparison tab: the model with and without US, then the forward slopes, then 1y1y or ECB with the two forward flies.
 PAGE=[('S','A5','U','X'),('S','A5','X')]+FWD+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
 r=um.r
