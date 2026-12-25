@@ -213,23 +213,8 @@ window.dash = (() => {
     <div class="rg-chart" data-draw="ychart" data-mode="levels" data-source="regression_levels"></div>
   </section>
 
-  <section class="rg-card" id="components">
-    <h2 class="rg-h2">2. What moves it, by component</h2>
-    <p class="rg-sub">Each factor's move times its beta from the levels regression. "Not explained" is the change in the residual.</p>
-    <div class="cx-dates"><div id="comp-ctl"></div>
-      <label>From <input type="date" id="comp-from"></label><label>To <input type="date" id="comp-to"></label></div>
-    <p class="rg-sub" id="comp-msg" role="status"></p>
-    <div id="comp-bars" data-draw="components"></div>
-    <h3 class="rg-h3">2s5s10s and its components over time</h3>
-    <div class="cx-bar" id="cx-bar"></div>
-    <div class="cx-keys" id="cx-keys" role="group" aria-label="Lines on the chart"></div>
-    <div class="rg-chart" id="cx-main"></div>
-    <div class="cx-strip" id="cx-strip"></div>
-    <p class="rg-sub" id="cx-sub"></p>
-  </section>
-
   <section class="rg-card" id="chart-regression-levels">
-    <h2 class="rg-h2">3. Regression on levels: actual 2s5s10s 6s vs model fitted value</h2>
+    <h2 class="rg-h2">2. Regression on levels: actual 2s5s10s 6s vs model fitted value</h2>
     <p class="rg-eq" id="equation-levels" data-draw="equation" data-mode="levels"></p>
     <div class="rg-legend">
       <span><i class="rg-sw rg-sw-dot" data-c="0"></i>Daily observation</span>
@@ -244,6 +229,21 @@ window.dash = (() => {
         <tbody data-draw="coeftbl" data-mode="levels"></tbody>
       </table>
     </div>
+  </section>
+
+  <section class="rg-card" id="components">
+    <h2 class="rg-h2">3. What moves it, by component</h2>
+    <p class="rg-sub">Each factor's move times its beta from the levels regression. "Not explained" is the change in the residual.</p>
+    <div class="cx-dates"><div id="comp-ctl"></div>
+      <label>From <input type="date" id="comp-from"></label><label>To <input type="date" id="comp-to"></label></div>
+    <p class="rg-sub" id="comp-msg" role="status"></p>
+    <div id="comp-bars" data-draw="components"></div>
+    <h3 class="rg-h3">2s5s10s and its components over time</h3>
+    <div class="cx-bar" id="cx-bar"></div>
+    <div class="cx-keys" id="cx-keys" role="group" aria-label="Lines on the chart"></div>
+    <div class="rg-chart" id="cx-main"></div>
+    <div class="cx-strip" id="cx-strip"></div>
+    <p class="rg-sub" id="cx-sub"></p>
   </section>
 
   <section class="rg-card" id="chart-residuals-levels">
