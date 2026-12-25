@@ -742,14 +742,14 @@ dash.draw('residchart', (el) => {
     })
     .on('pointerleave', () => { hover.attr('visibility', 'hidden'); t.hide(); });
 });
-function tsBase(el, rows, yVals, label, H, fmt = '%d %b') {
+function tsBase(el, rows, yVals, label, H, fmt = '%d %b', right = 16) {
   el.replaceChildren();
   const W = Math.max(280, el.clientWidth);
   const ext = d3.extent(yVals);
   const pad = (ext[1] - ext[0]) * 0.06 || 1;
   const y = d3.scaleLinear([ext[0] - pad, ext[1] + pad], [0, 0]).nice();
   const svg = RG.svgFor(el, W, H, label);
-  const m = {t: 16, r: 16, b: 28, l: RG.leftMargin(svg, y, (v) => v)};
+  const m = {t: 16, r: right, b: 28, l: RG.leftMargin(svg, y, (v) => v)};
   y.range([H - m.b, m.t]);
   const x = d3.scaleUtc(d3.extent(rows, (d) => d.d), [m.l, W - m.r]);
   RG.grid(svg, y, m.l, W - m.r);
@@ -775,7 +775,8 @@ function tsHover(el, c, rows, lines) {
     .on('pointerleave', () => { rule.attr('visibility', 'hidden'); t.hide(); });
 }
 // What moves the fly, by component (levels). Effect = beta x change in the factor since the chosen day.
-const comp = {base: 'peak', norm: false, off: new Set(['ECB 6s', 'Germany 2s5s10s (spline)']), range: null};
+// mode: own = one axis per line, norm = standard deviations, eff = effect in bp. off holds the hidden lines, so both views of the raw series share it.
+const comp = {base: 'peak', mode: 'own', off: {raw: null, eff: new Set()}, range: null};
 dash.draw('components', (el) => {
   const $ = (id) => document.getElementById(id), W = dash.raw[dash.params().window], R = W.regression_levels, H = dash.history, S = H.series, N = H.dates.length;
   const y = R.map((q) => +q.actual), last = R.length - 1, end = N - 1, first = H.dates.indexOf(R[0].date), Y = S[0].v, coef = (t) => +W.coefs_levels.find((q) => q.term === t).coef;
@@ -786,10 +787,12 @@ dash.draw('components', (el) => {
   const seg = (items) => items.map(([a, v, on, l, dis]) => `<button type="button" class="rg-seg" data-${a}="${v}"${on == null ? '' : ` aria-pressed="${on}"`}${dis ? ' disabled' : ''}>${l}</button>`).join('');
   const lab = {peak: 'High', start: 'Start of window', ecb: 'Before last ECB meeting'}, short = d3.utcFormat('%-d %b');
   $('comp-ctl').innerHTML = `<div class="rg-switches"><div class="rg-switch" role="group" aria-label="Measure the move since">${seg(ok.map((k) => ['base', k, k === use, `${lab[k]} (${short(date[first + bases[k]])})`]))}</div></div>`;
-  const pal = ['var(--c0)', 'var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'];
-  const F = S.slice(1).map((f, k) => ({name: f.term, raw: f.v, model: f.model, eff: f.model ? f.v.map((x) => coef(f.term) * (x - f.v[b])) : null, color: pal[k % 5], dash: f.model ? null : '7 3'}));
-  const fly = {name: '2s5s10s 6s', raw: Y, model: true, eff: Y.map((x) => x - Y[b]), color: 'var(--color-fg)'}, inModel = F.filter((f) => f.model);
+  const pal = ['var(--c1)', 'var(--c4)', 'var(--c2)', 'var(--c3)', 'var(--color-fg)'];
+  const F = S.slice(1).map((f, k) => ({name: f.term, raw: f.v, model: f.model, eff: f.model ? f.v.map((x) => coef(f.term) * (x - f.v[b])) : null, color: pal[k % 5]}));
+  const fly = {name: '2s5s10s 6s', raw: Y, model: true, eff: Y.map((x) => x - Y[b]), color: 'var(--c0)'}, inModel = F.filter((f) => f.model);
   const rest = {name: 'Not explained', model: true, eff: Y.map((_, i) => fly.eff[i] - d3.sum(inModel, (f) => f.eff[i])), color: 'var(--cds-text-secondary)', dash: '2 4'};
+  // Opens with the fly, the first factor and ECB pricing; the rest are one click away.
+  if (!comp.off.raw) comp.off.raw = new Set(F.filter((f, k) => k && !/^ECB/.test(f.name)).map((f) => f.name));
   // Bars: total move, then each part, from a shared zero.
   const all = [fly, ...inModel, rest], at = (p) => p.eff[end], lo = Math.min(0, ...all.map(at)), hi = Math.max(0, ...all.map(at)), px = (v) => 100 * (v - lo) / (hi - lo || 1);
   el.innerHTML = all.map((p) => { const v = at(p); return `<div class="cmp-row${p === fly ? ' cmp-cur' : ''}"><div class="cmp-top"><span>${p === fly ? `2s5s10s 6s since ${day(b)}` : p.name}${p === fly || !p.raw ? '' : ` <span class="cmp-note">moved ${RG.s2(p.raw[end] - p.raw[b])} bp</span>`}</span><span class="cmp-val">${RG.s2(v)} bp</span></div><div class="cmp-track"><i style="left:${px(Math.min(0, v))}%;width:${px(Math.max(0, v)) - px(Math.min(0, v))}%;border-radius:2px"></i><u class="cmp-zero" style="left:${px(0)}%"></u></div></div>`; }).join('');
@@ -806,20 +809,37 @@ dash.draw('components', (el) => {
   function view() {
     const [i0, i1] = get(), rows = d3.range(i0, i1 + 1).map((i) => ({d: date[i], i})), full = i0 === 0 && i1 === end;
     const keep = document.activeElement && document.activeElement.closest('#cx-bar,#cx-keys') ? document.activeElement : null, hold = keep && [...keep.attributes].find((q) => q.name.startsWith('data-'));
-    $('cx-bar').innerHTML = `<div class="rg-switch" role="group" aria-label="Scale">${seg([['norm', 0, !comp.norm, 'Effect in bp'], ['norm', 1, comp.norm, 'Normalised']])}</div><div class="rg-switch" role="group" aria-label="Period">${seg(Object.entries(presets).map(([k, a]) => ['span', k, i0 === a && i1 === end, k]))}</div><div class="rg-switch" role="group" aria-label="Zoom">${seg([['zoom', 'out', null, 'Zoom out −', full], ['zoom', 'in', null, 'Zoom in +', i1 - i0 <= MIN], ['zoom', 'reset', null, 'Reset', !comp.range]])}</div>`;
-    const list = comp.norm ? [fly, ...F] : all, on = list.filter((p) => !comp.off.has(p.name));
-    $('cx-keys').innerHTML = list.map((p, k) => `<button type="button" class="cx-key" data-key="${k}" aria-pressed="${!comp.off.has(p.name)}"><svg width="18" height="4" class="cx-sw" aria-hidden="true"><line x1="0" x2="18" y1="2" y2="2" style="stroke:${p.color}" stroke-width="2.5" stroke-dasharray="${p.dash || ''}"/></svg>${p.name}</button>`).join('');
+    $('cx-bar').innerHTML = `<div class="rg-switch" role="group" aria-label="Scale">${seg([['mode', 'own', 'Own axes'], ['mode', 'norm', 'Normalised'], ['mode', 'eff', 'Effect in bp']].map(([a, v, l]) => [a, v, comp.mode === v, l]))}</div><div class="rg-switch" role="group" aria-label="Period">${seg(Object.entries(presets).map(([k, a]) => ['span', k, i0 === a && i1 === end, k]))}</div><div class="rg-switch" role="group" aria-label="Zoom">${seg([['zoom', 'out', null, 'Zoom out −', full], ['zoom', 'in', null, 'Zoom in +', i1 - i0 <= MIN], ['zoom', 'reset', null, 'Reset', !comp.range]])}</div>`;
+    const eff = comp.mode === 'eff', own = comp.mode === 'own', off = comp.off[eff ? 'eff' : 'raw'], list = eff ? all : [fly, ...F], on = list.filter((p) => !off.has(p.name));
+    $('cx-keys').innerHTML = list.map((p, k) => `<button type="button" class="cx-key" data-key="${k}" aria-pressed="${!off.has(p.name)}"><svg width="18" height="4" class="cx-sw" aria-hidden="true"><line x1="0" x2="18" y1="2" y2="2" style="stroke:${p.color}" stroke-width="2.5" stroke-dasharray="${p.dash || ''}"/></svg>${p.name}</button>`).join('');
     if (hold) { const q = document.querySelector(`#components [${hold.name}="${hold.value}"]`); if (q) q.focus({preventScroll: true}); }
-    const val = new Map(on.map((p) => { if (!comp.norm) return [p, p.eff]; const v = p.raw.slice(i0, i1 + 1), m = d3.mean(v), s = d3.deviation(v) || 1; return [p, p.raw.map((x) => (x - m) / s)]; }));
-    const box = $('cx-main'), ys = on.length ? on.flatMap((p) => val.get(p).slice(i0, i1 + 1)) : [-1, 1];
-    const c = tsBase(box, rows, ys.concat(0), comp.norm ? '2s5s10s 6s and its components, normalised' : 'Effect of each component on 2s5s10s 6s, in basis points', 340, i1 - i0 > 200 ? '%b %y' : '%d %b');
-    if (comp.norm) c.svg.selectAll(':scope > .rg-lab').text('σ');
+    // Own axes: every line is stretched to fill the height of the first one, which keeps the left axis.
+    const vis = (p) => p.raw.slice(i0, i1 + 1), lead = on.length && own ? d3.extent(vis(on[0])) : null, fit = (p) => d3.scaleLinear(d3.extent(vis(p)), lead);
+    const val = new Map(on.map((p) => {
+      if (eff) return [p, p.eff];
+      if (own) { const f = fit(p); return [p, p.raw.map((x) => f(x))]; }
+      const m = d3.mean(vis(p)), s = d3.deviation(vis(p)) || 1; return [p, p.raw.map((x) => (x - m) / s)];
+    }));
+    const box = $('cx-main'), wide = box.clientWidth > 640, AX = 54, side = own && wide ? on.slice(1) : [], ys = on.length ? on.flatMap((p) => val.get(p).slice(i0, i1 + 1)) : [-1, 1];
+    const label = {own: '2s5s10s 6s and its components, each on its own axis', norm: '2s5s10s 6s and its components, normalised', eff: 'Effect of each component on 2s5s10s 6s, in basis points'}[comp.mode];
+    const c = tsBase(box, rows, own ? ys : ys.concat(0), label, wide ? 460 : 340, i1 - i0 > 200 ? '%b %y' : '%d %b', own ? (wide ? Math.max(0, side.length) * AX + 8 : 46) : 16);
+    if (comp.mode === 'norm') c.svg.selectAll(':scope > .rg-lab').text('σ');
     const top = c.m.t, bot = c.H - c.m.b, vline = (x) => c.svg.append('line').attr('x1', x).attr('x2', x).attr('y1', top).attr('y2', bot).style('stroke', 'var(--cds-chart-reference)');
-    if (!comp.norm && i0 < first) c.svg.append('rect').attr('x', c.m.l).attr('y', top).attr('width', c.x(date[Math.min(first, i1)]) - c.m.l).attr('height', bot - top).style('fill', 'var(--color-fg-muted)').attr('fill-opacity', 0.08);
-    c.svg.append('line').attr('x1', c.m.l).attr('x2', c.W - c.m.r).attr('y1', c.y(0)).attr('y2', c.y(0)).style('stroke', 'var(--cds-chart-reference)');
-    H.ecb.filter((d) => d >= H.dates[i0] && d <= H.dates[i1]).forEach((d) => vline(c.x(RG.parse(d))).attr('stroke-dasharray', '1 4').attr('stroke-linecap', 'round').attr('stroke-opacity', 0.7).attr('stroke-width', 2));
-    [...on].reverse().forEach((p) => c.svg.append('path').datum(rows).attr('fill', 'none').style('stroke', p.color).attr('stroke-width', p === fly ? 2.5 : 2).attr('stroke-dasharray', p.dash || null).attr('d', d3.line((q) => c.x(q.d), (q) => c.y(val.get(p)[q.i]))));
-    tsHover(box, c, rows, (q) => on.map((p) => [p.name, comp.norm ? `${RG.f2(p.raw[q.i])} bp (${RG.s2(val.get(p)[q.i])}σ)` : RG.s2(p.eff[q.i]) + ' bp']));
+    if (eff && i0 < first) c.svg.append('rect').attr('x', c.m.l).attr('y', top).attr('width', c.x(date[Math.min(first, i1)]) - c.m.l).attr('height', bot - top).style('fill', 'var(--color-fg-muted)').attr('fill-opacity', 0.08);
+    if (!own) c.svg.append('line').attr('x1', c.m.l).attr('x2', c.W - c.m.r).attr('y1', c.y(0)).attr('y2', c.y(0)).style('stroke', 'var(--cds-chart-reference)');
+    H.ecb.filter((d) => d >= H.dates[i0] && d <= H.dates[i1]).forEach((d) => vline(c.x(RG.parse(d))).attr('stroke-dasharray', '1 4').attr('stroke-linecap', 'round').attr('stroke-opacity', own ? 0.45 : 0.7).attr('stroke-width', own ? 1.5 : 2));
+    [...on].reverse().forEach((p) => c.svg.append('path').datum(rows).attr('fill', 'none').style('stroke', p.color).attr('stroke-width', p === fly ? 2.25 : 1.6).attr('stroke-linejoin', 'round').attr('stroke-dasharray', p.dash || null).attr('d', d3.line((q) => c.x(q.d), (q) => c.y(val.get(p)[q.i]))));
+    side.forEach((p, k) => {
+      const f = fit(p), [r0, r1] = c.y.domain(), g = c.svg.append('g').attr('transform', `translate(${c.W - c.m.r + 6 + k * AX},0)`).call(d3.axisRight(d3.scaleLinear([f.invert(r0), f.invert(r1)], [bot, top])).ticks(6)).call(RG.axis);
+      g.selectAll('.domain, .tick line').style('stroke', p.color);
+    });
+    // Latest visible value of each line, on its own axis; tags that would touch are moved apart.
+    if (own) {
+      const tags = on.map((p, k) => ({p, x: !wide ? c.W - c.m.r + 2 : !k ? c.m.l - 46 : c.W - c.m.r + 6 + (k - 1) * AX, y: c.y(val.get(p)[i1])})).sort((a, z) => a.y - z.y);
+      if (!wide) tags.forEach((t, k) => { if (k) t.y = Math.max(t.y, tags[k - 1].y + 20); });
+      tags.forEach(({p, x, y: ty}) => { const g = c.svg.append('g').attr('transform', `translate(${x},${Math.max(top + 9, Math.min(bot - 9, ty))})`); g.append('rect').attr('y', -9).attr('width', 44).attr('height', 18).attr('rx', 3).style('fill', 'var(--color-panel)').style('stroke', p.color).attr('stroke-width', 1.5); g.append('text').attr('x', 22).attr('y', 4).attr('text-anchor', 'middle').style('fill', 'var(--color-fg)').style('font-size', '12px').text(RG.f1(p.raw[i1])); });
+    }
+    tsHover(box, c, rows, (q) => on.map((p) => [p.name, own ? RG.f2(p.raw[q.i]) + ' bp' : !eff ? `${RG.f2(p.raw[q.i])} bp (${RG.s2(val.get(p)[q.i])}σ)` : RG.s2(p.eff[q.i]) + ' bp']));
     // Drag across the chart with a mouse to zoom into those days; double-click to go back.
     const hit = c.svg.select('rect:last-of-type').style('cursor', 'crosshair'); let x0 = null, sel = null;
     const inv = (x) => Math.max(i0, Math.min(i1, d3.bisector((d) => d).center(date, c.x.invert(x))));
@@ -828,7 +848,7 @@ dash.draw('components', (el) => {
       .on('pointerup', (ev) => { if (x0 == null) return; const x = d3.pointer(ev)[0], a = x0; x0 = null; sel.remove(); if (Math.abs(x - a) > 8) zoomTo(inv(Math.min(a, x)), inv(Math.max(a, x))); })
       .on('pointercancel', () => { x0 = null; if (sel) sel.remove(); })
       .on('dblclick', () => { comp.range = null; view(); });
-    $('cx-sub').textContent = `${day(i0)} to ${day(i1)}. ${comp.norm ? 'Normalised: each line minus its average over the days shown, divided by its standard deviation, so all lines share one scale.' : `Change since ${day(b)}, in bp of 2s5s10s; the parts add up to the 2s5s10s line.${i0 < first ? ' The grey area is before the fit window, so today\'s betas are less reliable there.' : ''}`} Dotted vertical lines are ECB meetings. Drag on the chart or move the strip to zoom.`;
+    $('cx-sub').textContent = `${day(i0)} to ${day(i1)}. ${own ? `Each line has its own axis in bp${on.length ? `: ${on[0].name} on the left${wide && side.length ? ', the others on the right in the colour of their line' : ''}` : ''}. The scales differ, so compare the shapes and not the sizes.` : !eff ? 'Normalised: each line minus its average over the days shown, divided by its standard deviation, so all lines share one scale.' : `Change since ${day(b)}, in bp of 2s5s10s; the parts add up to the 2s5s10s line.${i0 < first ? ' The grey area is before the fit window, so today\'s betas are less reliable there.' : ''}`} Dotted vertical lines are ECB meetings. Drag on the chart or move the strip to zoom.`;
     if (strip && !moving) { moving = true; strip.call(brush.move, [sx(date[i0]), sx(date[i1])]); moving = false; }
   }
   // Strip: the fly over the whole file, with a window to drag or resize.
@@ -848,10 +868,10 @@ dash.draw('components', (el) => {
   $('components').onclick = (ev) => {
     const q = ev.target.closest('button'); if (!q) return; const d = q.dataset;
     if (d.base) { comp.base = d.base; dash.run(); $('comp-ctl').querySelector(`[data-base="${d.base}"]`).focus(); }
-    else if (d.norm) { comp.norm = d.norm === '1'; view(); }
+    else if (d.mode) { comp.mode = d.mode; view(); }
     else if (d.span) { comp.range = [presets[d.span], end]; view(); }
     else if (d.zoom) { if (d.zoom === 'reset') { comp.range = null; view(); } else scale(d.zoom === 'in' ? 0.5 : 2); }
-    else if (d.key) { const p = (comp.norm ? [fly, ...F] : all)[+d.key].name; comp.off.has(p) ? comp.off.delete(p) : comp.off.add(p); view(); }
+    else if (d.key) { const e = comp.mode === 'eff', p = (e ? all : [fly, ...F])[+d.key].name, off = comp.off[e ? 'eff' : 'raw']; off.has(p) ? off.delete(p) : off.add(p); view(); }
   };
   view();
 });
