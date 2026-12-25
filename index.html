@@ -317,7 +317,7 @@ window.dash = (() => {
 </section>
 <section class="rg-card"><h2 class="rg-h2">Cumulative P&amp;L</h2><p class="rg-sub">Change in the actual fly in bp per unit of fly risk, marked at each close, before bid-offer and carry.</p>
 <div class="rg-chart" style="min-height:200px"><svg id="bt-c2" height="200" role="img" aria-label="Cumulative P&L"></svg></div></section>
-<section class="rg-card"><h2 class="rg-h2">Maximise the win rate</h2><p class="rg-sub">Searches every combination of entry (1.5 to 2.5σ), exit (back to 0, ±0.5σ or ±1σ, or a 1 to 10-day hold) and band check, then ranks them. Ties are broken by total P&amp;L. Apply puts that setting on the charts above.</p>
+<section class="rg-card"><h2 class="rg-h2">Maximise the win rate</h2><p class="rg-sub">Searches every combination of entry (1.5 to 2.5σ), exit (back inside ±0.5σ or ±1σ, or a 1 to 10-day hold) and band check, then ranks them. Ties are broken by total P&amp;L. Apply puts that setting on the charts above.</p>
 <div class="rg-switches" id="bt-optctl"></div>
 <div class="rg-tablewrap"><table class="rg-table" id="bt-opt"></table></div></section>
 <section class="rg-card"><h2 class="rg-h2" id="bt-cmph">Exit rule comparison</h2><p class="rg-sub">Same ±kσ entries, different exits. Right column: winning trades out of all trades. Click a row to switch the charts to that rule. Holds are capped at 10 days.</p>
@@ -970,7 +970,7 @@ const dfmt=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).to
 const EXITS=[['fv','Back inside ±0.5σ'],['1','1-day hold'],['3','3-day hold'],['5','5-day hold'],['10','10-day hold']];
 const st={win:'6m',k:2,ex:'fv',cf:false};
 const exLab=v=>v=='fv'?'At ±0.5σ':String(v)[0]=='b'?(+String(v).slice(1)?'At ±'+String(v).slice(1)+'σ':'At 0'):v+'d';
-const exName=v=>v=='fv'?'Back inside ±0.5σ':String(v)[0]=='b'?(+String(v).slice(1)?'Back inside ±'+String(v).slice(1)+'σ':'Back to 0'):v+'-day hold';
+const exName=v=>v=='fv'?'Back inside ±0.5σ':String(v)[0]=='b'?'Back inside ±'+String(v).slice(1)+'σ':v+'-day hold';
 const opts=()=>{const ex=EXITS.map(([v])=>v);if(!ex.includes(st.ex))ex.push(st.ex);const ks=[1.5,2,2.5];if(!ks.includes(st.k)){ks.push(st.k);ks.sort((a,b)=>a-b)}return [['win','Window',[['6m','6m'],['3m','3m']]],['k','Entry',ks.map(k=>[k,k+'σ'])],['ex','Exit',ex.map(v=>[v,exLab(v)])],['cf','60d band check',[[false,'Off'],[true,'On']]]]};
 function run(o){
   const {rows,sigma}=D[o.win],n=rows.length,res=rows.map(r=>r[3]),act=rows.map(r=>r[1]),z=res.map(v=>v/sigma),bw=60;
@@ -982,7 +982,7 @@ function run(o){
     if(j>0&&pos)cum+=pos*(act[j]-act[j-1]);
     if(pos){const held=j-cur.j;let why=null;
       if(hold){if(held>=hold)why=hold+'-day hold'}
-      else{const nm=band?'Inside ±'+band+'σ':'Back to 0';if(pos<0&&z[j]<=band)why=nm;if(pos>0&&z[j]>=-band)why=nm;
+      else{const nm='Inside ±'+band+'σ';if(pos<0&&z[j]<=band)why=nm;if(pos>0&&z[j]>=-band)why=nm;
         if(pos<0&&z[j]>=Math.max(3,cur.z+1))why='Stop';if(pos>0&&z[j]<=Math.min(-3,cur.z-1))why='Stop';
         if(!why&&held>=10)why='10-day stop'}
       if(why){Object.assign(cur,{xj:j,why,days:held,pnl:pos*(act[j]-act[cur.j])});tr.push(cur);pos=0;cur=null}
@@ -1025,7 +1025,7 @@ function draw2(R){
 
 const opt={obj:'hit',mn:3};
 function optim(){
-  const K=[1.5,1.75,2,2.25,2.5],EX=['b0','fv','b1',...Array.from({length:10},(_,i)=>String(i+1))],res=[];
+  const K=[1.5,1.75,2,2.25,2.5],EX=['fv','b1',...Array.from({length:10},(_,i)=>String(i+1))],res=[];
   for(const k of K)for(const ex of EX)for(const cf of [false,true]){const r=run({win:st.win,k,ex,cf}),n=r.tr.length;if(n<opt.mn)continue;const w=r.tr.filter(t=>t.pnl>0).length;res.push({k,ex,cf,n,w,hit:w/n,tot:r.tot,avg:r.tot/n,dd:r.dd})}
   const sc=opt.obj==='hit'?(a,b)=>b.hit-a.hit||b.tot-a.tot||b.n-a.n:(a,b)=>b.tot-a.tot||b.hit-a.hit;
   res.sort(sc);const top=res.slice(0,10),tested=K.length*EX.length*2;
