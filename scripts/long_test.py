@@ -10,13 +10,13 @@ import update_model as um
 from compare_specs import dm, rmse
 WINDOW=126
 # Label and factors. The first row is the model on the first tab, and every other row is tested against it.
-MODELS=[('1y1y + 1y1y/2y1y + US',('F','P','U')),
-  ('Same, US from the previous day',('F','P','U1')),
-  ('Same, no US',('F','P')),
-  ('1y1y + forward fly + US',('F','A5','U')),
+MODELS=[('1y1y + forward fly + US',('F','A5','U')),
+  ('Same, US from the previous day',('F','A5','U1')),
+  ('Same, no US',('F','A5')),
+  ('1y1y + 1y1y/2y1y + US',('F','P','U')),
   ('Slope + fixing + forward fly + US',('S','X','A5','U')),
-  ('1y1y + 1y1y/2y1y + US + Germany',('F','P','U','G')),
-  ('1y1y + forward fly + US + Germany',('F','A5','U','G'))]
+  ('1y1y + forward fly + US + Germany',('F','A5','U','G')),
+  ('1y1y + 1y1y/2y1y + US + Germany',('F','P','U','G'))]
 PICK=0         # model whose fair value and betas are drawn
 LINES=[0,3,5]  # models drawn as lines
 r=um.r

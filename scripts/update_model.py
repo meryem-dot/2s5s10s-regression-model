@@ -24,7 +24,7 @@ SMOOTH=5  # trailing average (days) on the forward fly: past and current days on
 # The model on the first tab and in the backtest. Change this line to switch model; the page follows.
 # F = 1y1y 6s, E = ECB 6s, A5 and B5 = the forward flies (5d avg), U = US 2s5s10s, X = 6m Euribor fixing, S = 1y1y 6s minus 1y 6s,
 # P = 1y1y/2y1y slope, G = German 2s5s10s (spline).
-MODEL=('F','P','U')
+MODEL=('F','A5','U')
 NAMES={'S':'Slope (1y1y − 1y)','F':'1y1y 6s','E':'ECB 6s','A':'1y1y/2y1y/3y1y','B':'2y1y/3y1y/4y1y','Er':'ECB 6s, roll-adjusted','A5':'1y1y/2y1y/3y1y (5d avg)','B5':'2y1y/3y1y/4y1y (5d avg)','U':'US 2s5s10s','U1':'US 2s5s10s, previous day','X':'EUR006M ×100','Y':'1y 6s','P':'1y1y/2y1y slope','Q':'1y1y/3y1y slope','G':'Germany 2s5s10s (spline)'}
 TERMS=[NAMES[k] for k in MODEL]
 SERIES={'2s5s10s6s':'y','1y1y6s':'F','1y1y/2y1y/3y1y6s':'A','2y1y/3y1y/4y1y6s':'B','ecbpricing':'E','2s5s10sus':'U','eur006mindex':'X','eur006m':'X','1y6s':'Y','1y1y/2y1y':'P','1y1y/3y1y':'Q','2s5s10sspline':'G'}

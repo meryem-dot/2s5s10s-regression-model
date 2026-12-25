@@ -21,8 +21,8 @@ WITH_X=[('X',)]+[c+('X',) for c in SPECS+EXTRA]  # every row again with the 6m E
 FWD=[('F','P','U'),('P','F'),('Q','F'),('P','F','Y'),('Q','F','Y')]
 # The same idea with the German fly added.
 GER=[('F','A5','U','G'),('F','P','U','G'),('F','A5','G'),('F','G'),('G',)]
-# The page's comparison tab: the current model, the forward fly and slope versions, the models with the German fly, then the other forward slopes and 1y1y or ECB with the two forward flies.
-PAGE=FWD[:1]+[('F','A5','U'),('S','A5','U','X')]+GER+FWD[1:]+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
+# The page's comparison tab: the current model, the 1y1y/2y1y and earlier slope versions, the models with the German fly, then the other forward slopes and 1y1y or ECB with the two forward flies.
+PAGE=[('F','A5','U')]+FWD[:1]+[('S','A5','U','X')]+GER+FWD[1:]+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
 SHORT={'F':'1y1y','P':'1y1y/2y1y','Q':'1y1y/3y1y','U':'US','G':'Germany','S':'Slope (1y1y − 1y)','X':'fixing','Y':'1y','E':'ECB','Er':'ECB','A5':'1y1y/2y1y/3y1y','B5':'2y1y/3y1y/4y1y'}  # chart labels
 r=um.r
 def frame(df):
