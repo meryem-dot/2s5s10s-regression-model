@@ -8,7 +8,8 @@ does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
 Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
-Rewrites two blocks: DATA (the recommended model) and COMPARE (the comparison tab, see PAGE in compare_specs.py).
+Rewrites three blocks: DATA (the recommended model), COMPARE (the comparison tab, see PAGE in compare_specs.py)
+and LONG (the 2-year tab, see long_test.py), which uses the whole file. The first two use only the last 6 months.
 """
 import json, math, re, sys, warnings
 import openpyxl
@@ -69,14 +70,16 @@ def load(p):
     key=SERIES.get(re.sub(r'\s+','',str(h or '')).lower())
     if key is None: continue
     # The dates are in the nearest date column to the left; a rate column can sit between them. Dates can be plain Excel serials.
-    isdate=lambda v: hasattr(v,'year') or (isinstance(v,(int,float)) and 40000<v<60000)
+    # A rate cell formatted as a date reads as a day in January 1900, and it is turned back into a number.
+    isdate=lambda v: (hasattr(v,'year') and v.year>2000) or (isinstance(v,(int,float)) and 40000<v<60000)
     c=next((i for i in range(j-1,-1,-1) if isdate(rows[2][i])),None); s={}
     if c is None: raise SystemExit(f'{h}: no date column to its left')
+    v=c+1  # the values are right after the dates, even when the name sits over a later x100 column
     for q in rows[2:]:
-      if q[c] is None or q[j] is None: continue
+      if q[c] is None or q[v] is None: continue
       d=pd.Timestamp(q[c]) if hasattr(q[c],'year') else pd.Timestamp('1899-12-30')+pd.Timedelta(days=int(q[c]))
       if d in s: raise SystemExit(f'{h}: {d.date()} appears twice')
-      s[d]=float(q[j])
+      s[d]=float(q[v]) if not hasattr(q[v],'year') else (pd.Timestamp(q[v])-pd.Timestamp('1899-12-31'))/pd.Timedelta(days=1)
     cols[key]=pd.Series(s)
   missing=[n for n,k in SERIES.items() if k not in cols and n!='eur006m']
   if missing: raise SystemExit('Missing series: '+', '.join(missing))
@@ -110,9 +113,13 @@ def write_block(s,name,obj):
   return s[:i]+json.dumps(obj,separators=(',',':'),allow_nan=False)+s[i+n:]
 if __name__=='__main__':
   from compare_specs import compare,page
+  from long_test import long_test,WINDOW
   xlsx,html=sys.argv[1:3]; df=load(xlsx)
   end=sys.argv[3] if len(sys.argv)>3 else str(df.index[-1].date())
   df=df.loc[:end]; end=str(df.index[-1].date())
   s=open(html,encoding='utf-8').read()
+  if len(df)>WINDOW+63: s=write_block(s,'LONG',long_test(df))
+  else: print('Under 9 months of data: the 2-year tab keeps its previous figures')
+  df=df.loc[windows(end)['6m']-pd.Timedelta(days=6):]  # a few days before the window, so the first change exists
   s=write_block(write_block(s,'DATA',build(df,end)),'COMPARE',page(compare(df,end)))
   open(html,'w',encoding='utf-8').write(s); print('Updated to',end)
