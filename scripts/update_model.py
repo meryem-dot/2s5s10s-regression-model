@@ -8,7 +8,7 @@ does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
 Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
-Rewrites four blocks: DATA (the recommended model), HISTORY (the component chart), COMPARE (the comparison tab, see PAGE in compare_specs.py)
+Rewrites five blocks: DATA (the recommended model), DATA_ALT (the same without the 5-day average), HISTORY (the component chart), COMPARE (the comparison tab, see PAGE in compare_specs.py)
 and LONG (the 2-year tab, see long_test.py), which uses the whole file. The first two use only the last 6 months.
 """
 import json, math, re, sys, warnings
@@ -25,8 +25,9 @@ SMOOTH=5  # trailing average (days) on the forward fly: past and current days on
 # F = 1y1y 6s, E = ECB 6s, A5 and B5 = the forward flies (5d avg), U = US 2s5s10s, X = 6m Euribor fixing, S = 1y1y 6s minus 1y 6s,
 # P = 1y1y/2y1y slope, G = German 2s5s10s (spline).
 MODEL=('F','A5','U')
-NAMES={'S':'Slope (1y1y − 1y)','F':'1y1y 6s','E':'ECB 6s','A':'1y1y/2y1y/3y1y','B':'2y1y/3y1y/4y1y','Er':'ECB 6s, roll-adjusted','A5':'1y1y/2y1y/3y1y (5d avg)','B5':'2y1y/3y1y/4y1y (5d avg)','U':'US 2s5s10s','U1':'US 2s5s10s, previous day','X':'EUR006M ×100','Y':'1y 6s','P':'1y1y/2y1y slope','Q':'1y1y/3y1y slope','G':'Germany 2s5s10s (spline)'}
-TERMS=[NAMES[k] for k in MODEL]
+NAMES={'S':'Slope (1y1y − 1y)','F':'1y1y 6s','E':'ECB 6s','A':'1y1y/2y1y/3y1y (no avg)','B':'2y1y/3y1y/4y1y','Er':'ECB 6s, roll-adjusted','A5':'1y1y/2y1y/3y1y (5d avg)','B5':'2y1y/3y1y/4y1y (5d avg)','U':'US 2s5s10s','U1':'US 2s5s10s, previous day','X':'EUR006M ×100','Y':'1y 6s','P':'1y1y/2y1y slope','Q':'1y1y/3y1y slope','G':'Germany 2s5s10s (spline)'}
+# The same model with the raw forward fly, no 5-day average: the page's "Forward fly" switch.
+ALT=tuple({'A5':'A','B5':'B'}.get(k,k) for k in MODEL)
 SERIES={'2s5s10s6s':'y','1y1y6s':'F','1y1y/2y1y/3y1y6s':'A','2y1y/3y1y/4y1y6s':'B','ecbpricing':'E','2s5s10sus':'U','eur006mindex':'X','eur006m':'X','1y6s':'Y','1y1y/2y1y':'P','1y1y/3y1y':'Q','2s5s10sspline':'G'}
 LENGTHS=(2,3,5,7,10)  # other averages, for the sensitivity table
 R={"Engle-Granger cointegration p-value (1 lag)":"Below 0.05: residual is stationary, so the levels relationship is not spurious",
@@ -42,7 +43,7 @@ r=lambda v,n: None if v is None or (isinstance(v,float) and not math.isfinite(v)
 def fit(y,X,lev,levels_df):
   Xc=sm.add_constant(X); m=sm.OLS(y,Xc).fit(); h=m.get_robustcov_results('HAC',maxlags=5)
   df=m.df_resid; coefs=[]
-  for i,t in enumerate(['Intercept']+TERMS):
+  for i,t in enumerate(['Intercept']+list(X.columns)):
     row=dict(term=t,coef=r(m.params.iloc[i],4),se=r(m.bse.iloc[i],4),t=r(m.tvalues.iloc[i],2),p=r(m.pvalues.iloc[i],4),t_hac=r(h.tvalues[i],2),vif=None,r2_alone=None,partial_r2=None,sd_move_bp=None,contrib_bp=None)
     if i:
       b=m.params.iloc[i]; tv=m.tvalues.iloc[i]
@@ -105,8 +106,8 @@ ROLLS=[str((pd.Timestamp(d)+pd.Timedelta(days=4)).date()) for d in MEETINGS]
 def windows(end):
   e=pd.Timestamp(end)
   return {'3m':e-pd.DateOffset(months=3),'6m':e-pd.DateOffset(months=6)}
-def build(df,end):
-  M=pd.DataFrame({'y':df.y,**{NAMES[k]:df[k] for k in MODEL}})
+def build(df,end,model=MODEL):
+  TERMS=[NAMES[k] for k in model]; M=pd.DataFrame({'y':df.y,**{NAMES[k]:df[k] for k in model}})
   M.index=M.index.strftime('%Y-%m-%d'); out={}
   for w,s in windows(end).items():
     L=M.loc[s.strftime('%Y-%m-%d'):end]; D=L.diff().dropna(); o={}
@@ -115,10 +116,10 @@ def build(df,end):
     out[w]=o
   return out
 def history(df):
-  """Every series of the component chart over the whole file. Those outside the model are drawn only when normalised."""
-  keep=('y',)+tuple(MODEL)+tuple(k for k in ('E','G') if k not in MODEL)
+  """Every series of the component chart over the whole file. Those outside the model have no effect in bp."""
+  keep=('y',)+tuple(dict.fromkeys(k for p in zip(MODEL,ALT) for k in p))+tuple(k for k in ('E','G') if k not in MODEL)
   return dict(dates=[str(d.date()) for d in df.index],ecb=[d for d in MEETINGS if str(df.index[0].date())<=d<=str(df.index[-1].date())],
-    series=[dict(term='2s5s10s 6s' if k=='y' else NAMES[k],model=k in MODEL,v=[r(x,2) for x in df[k]]) for k in keep])
+    series=[dict(term='2s5s10s 6s' if k=='y' else NAMES[k],v=[r(x,2) for x in df[k]],**({'fly':'raw'} if k in ALT and k not in MODEL else {'fly':'avg'} if k in MODEL and k not in ALT else {})) for k in keep])
 def write_block(s,name,obj):
   i=s.index(f'const {name} = ')+len(f'const {name} = '); _,n=json.JSONDecoder().raw_decode(s[i:])
   return s[:i]+json.dumps(obj,separators=(',',':'),allow_nan=False)+s[i+n:]
@@ -133,5 +134,5 @@ if __name__=='__main__':
   else: print('Under 9 months of data: the 2-year tab keeps its previous figures')
   s=write_block(s,'HISTORY',history(df))
   df=df.loc[windows(end)['6m']-pd.Timedelta(days=6):]  # a few days before the window, so the first change exists
-  s=write_block(write_block(s,'DATA',build(df,end)),'COMPARE',page(compare(df,end)))
+  s=write_block(write_block(write_block(s,'DATA',build(df,end)),'DATA_ALT',build(df,end,ALT)),'COMPARE',page(compare(df,end)))
   open(html,'w',encoding='utf-8').write(s); print('Updated to',end)

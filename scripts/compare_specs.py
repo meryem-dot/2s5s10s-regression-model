@@ -21,8 +21,8 @@ FWD=[('F','P','U'),('P','F'),('Q','F'),('P','F','Y'),('Q','F','Y')]
 # The same idea with the German fly added.
 GER=[('F','A5','U','G'),('F','P','U','G'),('F','A5','G'),('F','G'),('G',)]
 # The page's comparison tab: the current model, the 1y1y/2y1y and earlier slope versions, the models with the German fly, then the other forward slopes and 1y1y or ECB with the two forward flies.
-PAGE=[('F','A5','U')]+FWD[:1]+[('S','A5','U','X')]+GER+FWD[1:]+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
-SHORT={'F':'1y1y','P':'1y1y/2y1y','Q':'1y1y/3y1y','U':'US','G':'Germany','S':'Slope (1y1y − 1y)','X':'fixing','Y':'1y','E':'ECB','Er':'ECB','A5':'1y1y/2y1y/3y1y','B5':'2y1y/3y1y/4y1y'}  # chart labels
+PAGE=[('F','A5','U'),('F','A','U')]+FWD[:1]+[('S','A5','U','X')]+GER+FWD[1:]+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
+SHORT={'F':'1y1y','P':'1y1y/2y1y','Q':'1y1y/3y1y','U':'US','G':'Germany','S':'Slope (1y1y − 1y)','X':'fixing','Y':'1y','E':'ECB','Er':'ECB','A5':'1y1y/2y1y/3y1y','A':'1y1y/2y1y/3y1y no avg','B5':'2y1y/3y1y/4y1y'}  # chart labels
 r=um.r
 def frame(df):
   d=df.copy()
@@ -113,7 +113,7 @@ def compare(df,end):
   for c in SPECS+EXTRA+WITH_X+FWD+GER:
     o,e,ec,s,ex=one(d,D,c,wins,end); o['asked']=c in SPECS or c[:-1] in SPECS+[()]; rows[o['id']]=o; err[o['id']]=(e,ec,s,ex)
   allrows=list(rows.values()); rank(allrows)
-  best,base='+'.join(um.MODEL),'F+A5'; e,ec,s,ex=err[best]; f=(d.y.diff().shift(-1)).reindex(e.index)
+  best,base='+'.join(um.MODEL),'F+A5'; e,ec,s,ex=err[best]; ea,_,sa,_=err['+'.join(um.ALT)]; f=(d.y.diff().shift(-1)).reindex(e.index)
   q=pd.DataFrame({'d':f,'e':e}).dropna(); m=sm.OLS(q.d,sm.add_constant(q.e)).fit(cov_type='HAC',cov_kwds={'maxlags':5})
   g=d.y.diff().shift(-2).reindex(e.index); q2=pd.DataFrame({'d':g,'e':e}).dropna(); m2=sm.OLS(q2.d,sm.add_constant(q2.e)).fit(cov_type='HAC',cov_kwds={'maxlags':5})
   tests=dict(dm_vs_F=r(dm(err['F'][0],e),1),dm_chg=r(dm(err['F'][1],ec),1),
@@ -121,6 +121,7 @@ def compare(df,end):
     ac={k:r(D[k].autocorr(1),2) for k in ('y','F','A','B','E')},
     smooth=[dict(k=k,roll=r(rmse(walk(d,('F','A' if k==1 else f'A{k}','X'),start=TRAIN+1)[0]),2)) for k in (1,)+um.LENGTHS],
     trades=[trade(d.y.reindex(e.index),e/s,k) for k in (1.5,2)],
+    alt=dict(z=r(ea.iloc[-1]/sa.iloc[-1],2),trades=[trade(d.y.reindex(ea.index),ea/sa,k) for k in (1.5,2)]),  # the same without the 5-day average
     below=int((lambda v: next((i for i,x in enumerate(v[::-1]) if x>-1),len(v)))(list(e/s))))
   # t-stat of each model's extra error against the page's model: above 2, the page's model is clearly better.
   for o in allrows: o['dm']=None if o['id']==best else [r(dm(err[o['id']][j],err[best][j]),1) for j in (0,3,1)]

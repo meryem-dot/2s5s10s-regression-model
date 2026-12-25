@@ -18,7 +18,7 @@ The page is a single self-contained `index.html` (d3 loads from cdnjs). It has f
 
 ## Change the model
 
-Edit `MODEL` in `scripts/update_model.py` and rerun the script. The page, equation and backtest follow.
+Edit `MODEL` in `scripts/update_model.py` and rerun the script. The "Forward fly" switch shows the same model with the raw fly instead of its 5-day average. The page, equation and backtest follow.
 
 ## Change the comparison tab
 
@@ -33,7 +33,7 @@ pip install -r requirements.txt
 python scripts/update_model.py data.xlsx index.html
 ```
 
-This refits both windows and every specification, and rewrites the `DATA`, `HISTORY`, `COMPARE` and `LONG` blocks and the dates on the page. Change the date at the top of this file by hand.
+This refits both windows and every specification, and rewrites the `DATA`, `DATA_ALT`, `HISTORY`, `COMPARE` and `LONG` blocks and the dates on the page. Change the date at the top of this file by hand.
 
 Add new ECB decision dates to `MEETINGS` in `scripts/update_model.py`. They draw the meeting lines on the component chart and set the days on which the ECB series jumps, which affects only the "roll-adjusted" comparison rows, not the model.
 
