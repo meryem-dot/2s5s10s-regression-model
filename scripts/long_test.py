@@ -9,16 +9,16 @@ import numpy as np, pandas as pd, statsmodels.api as sm
 import update_model as um
 from compare_specs import dm, rmse
 WINDOW=126
-# Label and factors. The first row is the best of all combinations of up to five factors over Dec 2024 to Dec 2026.
-MODELS=[('1y1y + 1y + fixing + forward fly + US',('F','Y','X','A5','U')),
-  ('Same, US from the previous day',('F','Y','X','A5','U1')),
-  ('Same, no US',('F','Y','X','A5')),
-  ('Slope + fixing + forward fly + US',('S','X','A5','U')),
-  ('Slope + fixing + forward fly, no US',('S','X','A5')),
-  ('1y1y/2y1y + 1y1y + 1y',('P','F','Y')),
-  ('1y1y/2y1y + 1y1y + US',('P','F','U'))]
-LINES=[0,3,4]  # models drawn as lines
-BETAS=0        # model whose betas are drawn
+# Label and factors. One duration factor (1y1y 6s) per model, the rest are curve factors; the last row is the model on the first tab.
+# The first row has the lowest error of the 148 one-duration combinations tried (1y1y, 1y, fixing or ECB as duration), Dec 2024 to Dec 2026.
+MODELS=[('1y1y + forward fly + 1y1y/3y1y + US',('F','A5','Q','U')),
+  ('1y1y + 1y1y/2y1y + US from the previous day',('F','P','U1')),
+  ('1y1y + 1y1y/2y1y + US',('F','P','U')),
+  ('1y1y + forward fly + US',('F','A5','U')),
+  ('1y1y + 1y1y/2y1y, no US',('F','P')),
+  ('Slope + fixing + forward fly + US',('S','X','A5','U'))]
+PICK=2         # simplest model close to the lowest error: its fair value and betas are drawn
+LINES=[2,0,5]  # models drawn as lines
 r=um.r
 def walk(d,c):
   M=np.c_[np.ones(len(d)),d[list(c)]]; y=d.y.values; e,s,b=[],[],[]
@@ -45,10 +45,10 @@ def long_test(df):
     o=dict(name=name,id='+'.join(c),rmse=r(rmse(e),2),half=[r(rmse(v),2) for _,v in halves(e)],dm=None if len(E)==1 else r(dm(e,E[0]),1),
       flip=r(float((np.sign(b)!=np.sign(b.median())).mean().max()),2),close=r(-m.params.e,2),close_t=r(-m.tvalues.e,1),trades=t,z=r((e/s).iloc[-1],2),fair=r(df.y.iloc[-1]-e.iloc[-1],2))
     if len(R) in LINES: o.update(err=[r(v,2) for v in e],pnl=[r(v,1) for v in tot])
-    if len(R)==BETAS: o['betas']=[dict(term=um.NAMES[k],v=[r(v,3) for v in b[k]]) for k in c]
+    if len(R)==PICK: o['betas']=[dict(term=um.NAMES[k],v=[r(v,3) for v in b[k]]) for k in c]
     R.append(o)
   i=E[0].index; h=[f"{'H2' if m else 'H1'} {y}" for (y,m),_ in halves(E[0])]
-  return dict(window=WINDOW,dates=[str(x.date()) for x in i],actual=[r(v,2) for v in df.y.reindex(i)],halves=h,lines=LINES,betas=BETAS,models=R)
+  return dict(window=WINDOW,dates=[str(x.date()) for x in i],actual=[r(v,2) for v in df.y.reindex(i)],halves=h,lines=LINES,pick=PICK,models=R)
 if __name__=='__main__':
   df=um.load(sys.argv[1]); df=df.loc[:sys.argv[2]] if len(sys.argv)>2 else df
   for o in long_test(df)['models']: print({k:v for k,v in o.items() if k not in('err','pnl','betas')})

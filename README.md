@@ -7,7 +7,7 @@ The page is a single self-contained `index.html` (d3 loads from cdnjs). It has f
 - **Regression model:** equation, fit, residuals and diagnostics.
 - **Signal backtest** (`#backtest`): trades the levels residual at ±kσ, receive above and pay below. It uses the in-sample fit, so the results look better than a live strategy would. A walk-forward check is quoted under the headline.
 - **Model comparison** (`#comparison`): a few models in charts (the current model with and without US 2s5s10s, a forward slope with 1y1y as duration, and 1y1y or ECB 6s with either forward fly), with out-of-sample errors, fits, betas and overlap.
-- **2-year test** (`#history`): every day since December 2024 priced with a rolling 6-month fit, with the error, the betas and the trades over time. The model list is `MODELS` in `scripts/long_test.py`.
+- **2-year test** (`#history`): every day since December 2024 priced with a rolling 6-month fit, with the error, the betas and the trades over time. Models with one duration factor (1y1y 6s) plus curve factors, next to the model on the first tab. The model list is `MODELS` in `scripts/long_test.py`.
 
 1y1y ESTR is not used anywhere. The update script skips it if it is in the file.
 
