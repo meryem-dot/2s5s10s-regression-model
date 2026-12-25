@@ -19,8 +19,11 @@ EXTRA=[('F','A5'),('F','B5'),('Er',),('Er','A5'),('F','A5','U'),('F','B5','U'),(
 WITH_X=[('X',)]+[c+('X',) for c in SPECS+EXTRA]  # every row again with the 6m Euribor fixing
 # A forward slope with 1y1y as the level (duration), with or without US or the 1y swap.
 FWD=[('P','F','U'),('P','F'),('Q','F'),('P','F','Y'),('Q','F','Y')]
-# The page's comparison tab: the model with and without US, then the forward slopes, then 1y1y or ECB with the two forward flies.
-PAGE=[('S','A5','U','X'),('S','A5','X')]+FWD+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
+# The same idea with the German fly added.
+GER=[('F','P','U','G'),('F','P','G'),('F','G'),('G',)]
+# The page's comparison tab: with the German fly, then the earlier slope model, the forward slopes, and 1y1y or ECB with the two forward flies.
+PAGE=GER+[('S','A5','U','X')]+FWD+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
+SHORT={'F':'1y1y','P':'1y1y/2y1y','Q':'1y1y/3y1y','U':'US','G':'Germany','S':'Slope (1y1y − 1y)','X':'fixing','Y':'1y','E':'ECB','Er':'ECB','A5':'1y1y/2y1y/3y1y','B5':'2y1y/3y1y/4y1y'}  # chart labels
 r=um.r
 def frame(df):
   d=df.copy()
@@ -108,7 +111,7 @@ def trade(y,z,k,exit_at=.5):
 def compare(df,end):
   d=frame(df).loc[:end]; D=d.diff().iloc[1:]; wins=um.windows(end); rows,err={},{}
   if len(d)<2*TRAIN: raise SystemExit(f'compare_specs needs at least {2*TRAIN} days of history')
-  for c in SPECS+EXTRA+WITH_X+FWD:
+  for c in SPECS+EXTRA+WITH_X+FWD+GER:
     o,e,ec,s,ex=one(d,D,c,wins,end); o['asked']=c in SPECS or c[:-1] in SPECS+[()]; rows[o['id']]=o; err[o['id']]=(e,ec,s,ex)
   allrows=list(rows.values()); rank(allrows)
   best,base='+'.join(um.MODEL),'F+A5'; e,ec,s,ex=err[best]; f=(d.y.diff().shift(-1)).reindex(e.index)
@@ -127,8 +130,8 @@ def page(R):
   """The part of compare() that the page draws."""
   ids=['+'.join(c) for c in PAGE]; ids=ids if R['best'] in ids else [R['best']]+ids; by={o['id']:o for o in R['specs']}; specs=[]
   for i in ids:
-    o=by[i]; k=i.split('+'); short=k[2:] in (['U','X'],['X'])
-    specs.append(dict(id=i,label=' + '.join(NAMES[x].replace(' (5d avg)','').replace(', roll-adjusted','') for x in (k[:2] if short else k))+(', no US' if k[2:]==['X'] else ''),
+    o=by[i]
+    specs.append(dict(id=i,label=' + '.join(SHORT.get(x,NAMES[x]) for x in i.split('+')),
       **{x:o[x] for x in ('name','oos','dm','stab','flips','lev3m','lev6m','chg3m','chg6m')}))
   return {**{x:R[x] for x in ('end','start6','start3','oos_from','oos_n','best','tests')},'specs':specs}
 if __name__=='__main__':

@@ -9,16 +9,16 @@ import numpy as np, pandas as pd, statsmodels.api as sm
 import update_model as um
 from compare_specs import dm, rmse
 WINDOW=126
-# Label and factors. One duration factor (1y1y 6s) per model, the rest are curve factors; the last row is the model on the first tab.
-# The first row has the lowest error of the 148 one-duration combinations tried (1y1y, 1y, fixing or ECB as duration), Dec 2024 to Dec 2026.
-MODELS=[('1y1y + forward fly + 1y1y/3y1y + US',('F','A5','Q','U')),
-  ('1y1y + 1y1y/2y1y + US from the previous day',('F','P','U1')),
-  ('1y1y + 1y1y/2y1y + US',('F','P','U')),
-  ('1y1y + forward fly + US',('F','A5','U')),
-  ('1y1y + 1y1y/2y1y, no US',('F','P')),
-  ('Slope + fixing + forward fly + US',('S','X','A5','U'))]
-PICK=2         # simplest model close to the lowest error: its fair value and betas are drawn
-LINES=[2,0,5]  # models drawn as lines
+# Label and factors. The first row is the model on the first tab, and every other row is tested against it.
+MODELS=[('1y1y + 1y1y/2y1y + US + Germany',('F','P','U','G')),
+  ('Same, US from the previous day',('F','P','U1','G')),
+  ('Same, no US',('F','P','G')),
+  ('1y1y + Germany',('F','G')),
+  ('Germany only',('G',)),
+  ('1y1y + 1y1y/2y1y + US, no Germany',('F','P','U')),
+  ('Slope + fixing + forward fly + US, no Germany',('S','X','A5','U'))]
+PICK=0         # model whose fair value and betas are drawn
+LINES=[0,5,6]  # models drawn as lines
 r=um.r
 def walk(d,c):
   M=np.c_[np.ones(len(d)),d[list(c)]]; y=d.y.values; e,s,b=[],[],[]

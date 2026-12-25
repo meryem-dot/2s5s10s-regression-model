@@ -4,7 +4,7 @@ Usage: python scripts/update_model.py data.xlsx index.html [END_DATE]
 
 The workbook has date/value column pairs with the series name in row 2. Columns are found by name, so order
 does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y/4y1y 6s (bp), ECB pricing (bp), 2s5s10s us (bp), EUR006M Index (%), 1y 6s (%, or bp),
-1y1y/2y1y and 1y1y/3y1y (bp, the later forward minus 1y1y). Each column is matched on its own dates.
+1y1y/2y1y and 1y1y/3y1y (bp, the later forward minus 1y1y), 2s5s10s spline (Germany, bp). Each column is matched on its own dates.
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
 Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
@@ -22,11 +22,12 @@ from statsmodels.tsa.stattools import coint
 warnings.filterwarnings('ignore',category=FutureWarning)
 SMOOTH=5  # trailing average (days) on the forward fly: past and current days only, so no look-ahead
 # The model on the first tab and in the backtest. Change this line to switch model; the page follows.
-# F = 1y1y 6s, E = ECB 6s, A5 and B5 = the forward flies (5d avg), U = US 2s5s10s, X = 6m Euribor fixing, S = 1y1y 6s minus 1y 6s.
-MODEL=('S','A5','U','X')
-NAMES={'S':'Slope (1y1y − 1y)','F':'1y1y 6s','E':'ECB 6s','A':'1y1y/2y1y/3y1y','B':'2y1y/3y1y/4y1y','Er':'ECB 6s, roll-adjusted','A5':'1y1y/2y1y/3y1y (5d avg)','B5':'2y1y/3y1y/4y1y (5d avg)','U':'US 2s5s10s','U1':'US 2s5s10s, previous day','X':'EUR006M ×100','Y':'1y 6s','P':'1y1y/2y1y slope','Q':'1y1y/3y1y slope'}
+# F = 1y1y 6s, E = ECB 6s, A5 and B5 = the forward flies (5d avg), U = US 2s5s10s, X = 6m Euribor fixing, S = 1y1y 6s minus 1y 6s,
+# P = 1y1y/2y1y slope, G = German 2s5s10s (spline).
+MODEL=('F','P','U','G')
+NAMES={'S':'Slope (1y1y − 1y)','F':'1y1y 6s','E':'ECB 6s','A':'1y1y/2y1y/3y1y','B':'2y1y/3y1y/4y1y','Er':'ECB 6s, roll-adjusted','A5':'1y1y/2y1y/3y1y (5d avg)','B5':'2y1y/3y1y/4y1y (5d avg)','U':'US 2s5s10s','U1':'US 2s5s10s, previous day','X':'EUR006M ×100','Y':'1y 6s','P':'1y1y/2y1y slope','Q':'1y1y/3y1y slope','G':'Germany 2s5s10s (spline)'}
 TERMS=[NAMES[k] for k in MODEL]
-SERIES={'2s5s10s6s':'y','1y1y6s':'F','1y1y/2y1y/3y1y6s':'A','2y1y/3y1y/4y1y6s':'B','ecbpricing':'E','2s5s10sus':'U','eur006mindex':'X','eur006m':'X','1y6s':'Y','1y1y/2y1y':'P','1y1y/3y1y':'Q'}
+SERIES={'2s5s10s6s':'y','1y1y6s':'F','1y1y/2y1y/3y1y6s':'A','2y1y/3y1y/4y1y6s':'B','ecbpricing':'E','2s5s10sus':'U','eur006mindex':'X','eur006m':'X','1y6s':'Y','1y1y/2y1y':'P','1y1y/3y1y':'Q','2s5s10sspline':'G'}
 LENGTHS=(2,3,5,7,10)  # other averages, for the sensitivity table
 R={"Engle-Granger cointegration p-value (1 lag)":"Below 0.05: residual is stationary, so the levels relationship is not spurious",
 "Engle-Granger p-value (lags picked by AIC)":"Same test with many lags; weak on short samples. If it disagrees with the 1-lag test, treat cointegration as uncertain",
@@ -62,7 +63,7 @@ def fit(y,X,lev,levels_df):
   return rows,coefs,[dict(r2=r(m.rsquared,3),adj_r2=r(m.rsquared_adj,3),f=r(m.fvalue,1),sigma=r(np.sqrt(m.scale),2),n=int(m.nobs),dw=r(durbin_watson(e),2))],[dict(test=a,value=v,reading=R[a]) for a,v in diag]
 def load(p):
   """Daily frame in bp: y = 2s5s10s, F = 1y1y 6s, A and B = the two forward flies, E = ECB pricing, U = US 2s5s10s, X = 6m Euribor fixing,
-  Y = 1y 6s, S = 1y1y minus 1y, P = 2y1y minus 1y1y, Q = 3y1y minus 1y1y.
+  Y = 1y 6s, S = 1y1y minus 1y, P = 2y1y minus 1y1y, Q = 3y1y minus 1y1y, G = German 2s5s10s on the fitted (spline) curve.
   A5 and B5 are 5-day averages of the flies, U1 is the previous US close."""
   ws=openpyxl.load_workbook(p,data_only=True).active
   rows=list(ws.iter_rows(values_only=True)); heads=rows[1]; cols={}
