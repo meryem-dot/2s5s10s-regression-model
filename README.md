@@ -6,7 +6,7 @@ The page is a single self-contained `index.html` (d3 loads from cdnjs). It has t
 
 - **Regression model:** equation, fit, residuals and diagnostics.
 - **Signal backtest** (`#backtest`): trades the levels residual at ±kσ, receive above and pay below. It uses the in-sample fit, so the results look better than a live strategy would. A walk-forward check is quoted under the headline.
-- **Model comparison** (`#comparison`): every specification on the same dates, with out-of-sample errors, overlap tests, the reason for the choice and its weaknesses.
+- **Model comparison** (`#comparison`): four models in charts (1y1y or ECB 6s with either forward fly, always with US 2s5s10s and EUR006M), with out-of-sample errors, fits, betas and overlap.
 
 1y1y ESTR is not used anywhere. The update script skips it if it is in the file.
 
