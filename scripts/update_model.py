@@ -119,7 +119,7 @@ def build(df,end,model=MODEL):
   return out
 def history(df):
   """Every series of the component chart over the whole file. Those outside the model have no effect in bp."""
-  keep=('y',)+tuple(dict.fromkeys(k for p in zip(MODEL,ALT) for k in p))+tuple(k for k in ('E','G') if k not in MODEL)
+  keep=('y',)+tuple(dict.fromkeys(k for p in zip(MODEL,ALT) for k in p))+tuple(k for k in ('E','G','Y','X') if k not in MODEL)
   return dict(dates=[str(d.date()) for d in df.index],ecb=[d for d in MEETINGS if str(df.index[0].date())<=d<=str(df.index[-1].date())],
     series=[dict(term='2s5s10s 6s' if k=='y' else NAMES[k],v=[r(x,2) for x in df[k]],**({'fly':'raw'} if k in ALT and k not in MODEL else {'fly':'avg'} if k in MODEL and k not in ALT else {})) for k in keep])
 def momentum(df,end):

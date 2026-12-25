@@ -14,6 +14,7 @@ from long_test import walk
 DAILY={'fwiseu55index':'IN','cesieurindex':'CE','3m5yvol':'VO','sx5eindex':'SX','eur/usd':'FX'}
 MACRO={'cpi':'CPI','gdp':'GDP','pmi':'PMI'}
 NEW={'IN':'5y5y inflation swap','CE':'Economic surprises (CESIEUR)','VO':'3m5y volatility','SX':'Euro Stoxx 50','FX':'EUR/USD'}
+UNITS={'IN':('%',3),'CE':('',1),'VO':('',1),'SX':('',0),'FX':('',4)}  # unit and decimals on the component graph
 OLD={'X':'6m Euribor fixing','Y':'1y 6s','G':'Germany 2s5s10s (spline)'}
 DRAWS=200  # random series behind the shaded range
 r=um.r
@@ -29,6 +30,7 @@ def load_macro(p):
 def macro(df,p,end):
   m=load_macro(p); d=df.copy()
   for k in NEW: d[k]=m[k].reindex(d.index.union(m[k].index)).ffill().reindex(d.index)
+  daily=[dict(term=NEW[k],unit=UNITS[k][0],dec=UNITS[k][1],v=[r(v,UNITS[k][1]) for v in d[k].bfill()]) for k in NEW]
   d['IN']*=100
   for k in ('SX','FX'): d[k]=100*np.log(d[k])
   d=d.dropna(subset=list(NEW)); base=um.MODEL; e0,_,_=walk(d,base)
@@ -41,5 +43,5 @@ def macro(df,p,end):
     x=m[k].loc[:pd.Timestamp(end)+pd.offsets.MonthEnd(0)]; f='QE' if k=='GDP' else 'ME'
     a=pd.DataFrame({'x':x,'y':fly.resample(f).mean(),'F':df.F.resample(f).mean()}).dropna()
     o[k]=dict(dates=[str(q.date()) for q in x.index],v=[r(v,2) for v in x],n=len(a),y=r(a.x.corr(a.y),2),F=r(a.x.corr(a.F),2))
-  return dict(series=o,dates=[str(q.date()) for q in df.index],y=[r(v,2) for v in df.y],F=[r(v,1) for v in df.F],
+  return dict(series=o,dates=[str(q.date()) for q in df.index],y=[r(v,2) for v in df.y],F=[r(v,1) for v in df.F],daily=daily,
     base=r(rmse(e0),2),days=len(e0),start=str(e0.index[0].date()),noise=[r(float(v),2) for v in np.quantile(noise,[.05,.5,.95])],tests=[test(k) for k in [*NEW,*OLD]])
