@@ -61,6 +61,12 @@ body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-fami
 .rg-table th:first-child, .rg-table td:first-child { text-align: left; }
 .rg-table th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
 .rg-table td.rg-wrap, .rg-table th.rg-wrap { white-space: normal; text-align: left; min-width: 220px; }
+.diag summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 32px; cursor: pointer; list-style: none; }
+.diag summary::-webkit-details-marker { display: none; }
+.diag summary::after { content: 'Open'; margin-left: auto; padding: 5px 14px; border: 1px solid var(--color-border-line); border-radius: 999px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.diag[open] summary::after { content: 'Close'; }
+.diag summary:focus-visible { outline: 2px solid var(--c0); outline-offset: 4px; }
+.diag-in { display: flex; flex-direction: column; gap: var(--cds-gap-md); margin-top: var(--cds-gap-md); }
 .rg-details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
 .rg-switch { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; align-self: flex-start; margin-top: var(--cds-gap-md); }
 .rg-seg { font: inherit; font-size: var(--cds-font-size-caption); padding: 6px 14px; border: 0; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
@@ -283,13 +289,12 @@ window.dash = (() => {
   </section>
 
   <section class="rg-card" id="diagnostics-levels">
-    <h2 class="rg-h2">6. Diagnostics</h2>
-    <p class="rg-lede" id="grade-total"></p>
+    <details class="diag" open><summary><h2 class="rg-h2">6. Diagnostics</h2><span id="grade-total"></span></summary><div class="diag-in">
     <p class="rg-sub">A scoring made for this page, not a standard test. Each check earns points between a poor level and a good one, and more important checks weigh more. It grades the model, not today's trade.</p>
     <div id="grade" data-draw="grade"></div>
     <div class="rg-tablewrap"><table class="rg-table" data-source="diagnostics_levels">
       <thead><tr><th>Test</th><th>Value</th><th class="rg-wrap">How to read it</th></tr></thead>
-      <tbody data-draw="diagtbl" data-mode="levels"></tbody></table></div>
+      <tbody data-draw="diagtbl" data-mode="levels"></tbody></table></div></div></details>
   </section>
 
   </div>
@@ -332,10 +337,10 @@ window.dash = (() => {
   </section>
 
   <section class="rg-card" id="diagnostics-changes">
-    <h2 class="rg-h2">4. Diagnostics</h2>
+    <details class="diag" open><summary><h2 class="rg-h2">4. Diagnostics</h2></summary><div class="diag-in">
     <div class="rg-tablewrap"><table class="rg-table" data-source="diagnostics_changes">
       <thead><tr><th>Test</th><th>Value</th><th class="rg-wrap">How to read it</th></tr></thead>
-      <tbody data-draw="diagtbl" data-mode="changes"></tbody></table></div>
+      <tbody data-draw="diagtbl" data-mode="changes"></tbody></table></div></div></details>
   </section>
 
   </div>
@@ -660,6 +665,15 @@ dash.draw('diagtbl', (tb) => {
   if (s.status !== 'ok') { tb.replaceChildren(); return; }
   cells(tb, s.data, (r) => [[r.test], [r.value == null ? '–' : String(r.value)], [r.reading, 'rg-wrap']]);
 });
+// Diagnostics open and close together, and the page remembers the choice where the browser allows it.
+{
+  const all = document.querySelectorAll('.diag');
+  try { if (localStorage.getItem('diag') === 'closed') all.forEach((d) => { d.open = false; }); } catch (e) { /* storage blocked: starts open */ }
+  all.forEach((d) => d.addEventListener('toggle', () => {
+    all.forEach((o) => { if (o.open !== d.open) o.open = d.open; });
+    try { localStorage.setItem('diag', d.open ? 'open' : 'closed'); } catch (e) { /* not remembered */ }
+  }));
+}
 // Grade out of 100 for the levels model. Each check goes from 0 at its poor level to full points at its good level, in a straight line.
 dash.draw('grade', (el) => {
   const W = dash.raw[dash.params().window], fit = W.fit_levels[0], betas = W.coefs_levels.slice(1), L = dash.long.models;
