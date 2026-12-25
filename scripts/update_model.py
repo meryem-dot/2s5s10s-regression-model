@@ -8,7 +8,7 @@ does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
 Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
-Rewrites three blocks: DATA (the recommended model), COMPARE (the comparison tab, see PAGE in compare_specs.py)
+Rewrites four blocks: DATA (the recommended model), HISTORY (the component chart), COMPARE (the comparison tab, see PAGE in compare_specs.py)
 and LONG (the 2-year tab, see long_test.py), which uses the whole file. The first two use only the last 6 months.
 """
 import json, math, re, sys, warnings
@@ -97,8 +97,11 @@ def load(p):
   if df.Y.abs().median()<20: df['Y']*=100
   df['S']=df.F-df.Y
   return df
-# The ECB series jumps on the Monday after each Thursday meeting, when it moves to a new meeting. Add new Mondays here.
-ROLLS=['2026-07-27','2026-09-14','2026-11-02','2026-12-21']
+# ECB rate decisions (Thursdays), drawn on the component chart. Add new ones here.
+MEETINGS=['2024-07-18','2024-09-12','2024-10-17','2024-12-12','2025-01-30','2025-03-06','2025-04-17','2025-06-05','2025-07-24','2025-09-11','2025-10-30','2025-12-18',
+  '2026-02-05','2026-03-19','2026-04-30','2026-06-11','2026-07-23','2026-09-10','2026-10-29','2026-12-17','2027-02-04','2027-03-18']
+# The ECB series jumps on the Monday after each meeting, when it moves to a new meeting.
+ROLLS=[str((pd.Timestamp(d)+pd.Timedelta(days=4)).date()) for d in MEETINGS]
 def windows(end):
   e=pd.Timestamp(end)
   return {'3m':e-pd.DateOffset(months=3),'6m':e-pd.DateOffset(months=6)}
@@ -109,10 +112,13 @@ def build(df,end):
     L=M.loc[s.strftime('%Y-%m-%d'):end]; D=L.diff().dropna(); o={}
     o['regression_levels'],o['coefs_levels'],o['fit_levels'],o['diagnostics_levels']=fit(L.y,L[TERMS],True,L)
     o['regression_changes'],o['coefs_changes'],o['fit_changes'],o['diagnostics_changes']=fit(D.y,D[TERMS],False,L)
-    o['factors']=[dict(term=t,v=[r(x,2) for x in L[t]]) for t in TERMS]  # levels, for the component charts
-    o['ecb']=[str((d-pd.Timedelta(days=4)).date()) for d in pd.to_datetime(ROLLS) if L.index[0]<=str((d-pd.Timedelta(days=4)).date())<=L.index[-1]]
     out[w]=o
   return out
+def history(df):
+  """Every series of the component chart over the whole file. Those outside the model are drawn only when normalised."""
+  keep=('y',)+tuple(MODEL)+tuple(k for k in ('E','G') if k not in MODEL)
+  return dict(dates=[str(d.date()) for d in df.index],ecb=[d for d in MEETINGS if str(df.index[0].date())<=d<=str(df.index[-1].date())],
+    series=[dict(term='2s5s10s 6s' if k=='y' else NAMES[k],model=k in MODEL,v=[r(x,2) for x in df[k]]) for k in keep])
 def write_block(s,name,obj):
   i=s.index(f'const {name} = ')+len(f'const {name} = '); _,n=json.JSONDecoder().raw_decode(s[i:])
   return s[:i]+json.dumps(obj,separators=(',',':'),allow_nan=False)+s[i+n:]
@@ -125,6 +131,7 @@ if __name__=='__main__':
   s=open(html,encoding='utf-8').read()
   if len(df)>WINDOW+63: s=write_block(s,'LONG',long_test(df))
   else: print('Under 9 months of data: the 2-year tab keeps its previous figures')
+  s=write_block(s,'HISTORY',history(df))
   df=df.loc[windows(end)['6m']-pd.Timedelta(days=6):]  # a few days before the window, so the first change exists
   s=write_block(write_block(s,'DATA',build(df,end)),'COMPARE',page(compare(df,end)))
   open(html,'w',encoding='utf-8').write(s); print('Updated to',end)

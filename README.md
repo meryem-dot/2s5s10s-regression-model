@@ -4,7 +4,7 @@ Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regr
 
 The page is a single self-contained `index.html` (d3 loads from cdnjs). It has four tabs:
 
-- **Regression model:** the move split by component, equation, fit, residuals and diagnostics.
+- **Regression model:** the move split by component (with zoom and a normalised view), equation, fit, residuals and diagnostics.
 - **Signal backtest** (`#backtest`): trades the levels residual at ±kσ, receive above and pay below. It uses the in-sample fit, so the results look better than a live strategy would. A walk-forward check is quoted under the headline.
 - **Model comparison** (`#comparison`): a few models in charts (the current model with and without Germany, forward slopes with 1y1y as duration, and the earlier models with a forward fly), with out-of-sample errors, fits, betas and overlap.
 - **2-year test** (`#history`): every day since December 2024 priced with a rolling 6-month fit, with the error, the betas and the trades over time. The model on the first tab next to simpler versions and the earlier models. The model list is `MODELS` in `scripts/long_test.py`.
@@ -33,8 +33,8 @@ pip install -r requirements.txt
 python scripts/update_model.py data.xlsx index.html
 ```
 
-This refits both windows and every specification, and rewrites the `DATA` and `COMPARE` blocks and the dates on the page. Change the date at the top of this file by hand.
+This refits both windows and every specification, and rewrites the `DATA`, `HISTORY`, `COMPARE` and `LONG` blocks and the dates on the page. Change the date at the top of this file by hand.
 
-After each ECB meeting, add the following Monday to `ROLLS` in `scripts/update_model.py`. The ECB series jumps on those days. It sets the ECB meeting lines in the component charts (the Thursday before) and the "roll-adjusted" comparison rows, not the model.
+Add new ECB decision dates to `MEETINGS` in `scripts/update_model.py`. They draw the meeting lines on the component chart and set the days on which the ECB series jumps, which affects only the "roll-adjusted" comparison rows, not the model.
 
 Keep the Bloomberg file out of the repo (`.gitignore` blocks .xlsx and .csv).
