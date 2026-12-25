@@ -8,7 +8,7 @@ does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
 Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
-Rewrites five blocks: DATA (the recommended model), DATA_ALT (the same without the 5-day average), HISTORY (the component chart), COMPARE (the comparison tab, see PAGE in compare_specs.py)
+Rewrites six blocks: DATA (the recommended model), DATA_ALT (the same without the 5-day average), HISTORY (the component chart), MOMENTUM (the moving averages), COMPARE (the comparison tab, see PAGE in compare_specs.py)
 and LONG (the 2-year tab, see long_test.py), which uses the whole file. The first two use only the last 6 months.
 """
 import json, math, re, sys, warnings
@@ -97,6 +97,7 @@ def load(p):
   df['F']*=100; df['X']*=100
   if df.Y.abs().median()<20: df['Y']*=100
   df['S']=df.F-df.Y
+  df.attrs['fly']={str(d.date()):v for d,v in raw.y.dropna().items()}  # every quoted day, US holidays included
   return df
 # ECB rate decisions (Thursdays), drawn on the component chart. Add new ones here.
 MEETINGS=['2024-07-18','2024-09-12','2024-10-17','2024-12-12','2025-01-30','2025-03-06','2025-04-17','2025-06-05','2025-07-24','2025-09-11','2025-10-30','2025-12-18',
@@ -120,6 +121,10 @@ def history(df):
   keep=('y',)+tuple(dict.fromkeys(k for p in zip(MODEL,ALT) for k in p))+tuple(k for k in ('E','G') if k not in MODEL)
   return dict(dates=[str(d.date()) for d in df.index],ecb=[d for d in MEETINGS if str(df.index[0].date())<=d<=str(df.index[-1].date())],
     series=[dict(term='2s5s10s 6s' if k=='y' else NAMES[k],v=[r(x,2) for x in df[k]],**({'fly':'raw'} if k in ALT and k not in MODEL else {'fly':'avg'} if k in MODEL and k not in ALT else {})) for k in keep])
+def momentum(df,end):
+  """The fly on every quoted day, for the moving averages of the momentum tab. The page computes the averages and the crosses."""
+  q=[(d,r(v,3)) for d,v in df.attrs['fly'].items() if d<=end]
+  return dict(dates=[d for d,_ in q],v=[v for _,v in q])
 def write_block(s,name,obj):
   i=s.index(f'const {name} = ')+len(f'const {name} = '); _,n=json.JSONDecoder().raw_decode(s[i:])
   return s[:i]+json.dumps(obj,separators=(',',':'),allow_nan=False)+s[i+n:]
@@ -132,7 +137,7 @@ if __name__=='__main__':
   s=open(html,encoding='utf-8').read()
   if len(df)>WINDOW+63: s=write_block(s,'LONG',long_test(df))
   else: print('Under 9 months of data: the 2-year tab keeps its previous figures')
-  s=write_block(s,'HISTORY',history(df))
+  s=write_block(write_block(s,'HISTORY',history(df)),'MOMENTUM',momentum(df,end))
   df=df.loc[windows(end)['6m']-pd.Timedelta(days=6):]  # a few days before the window, so the first change exists
   s=write_block(write_block(write_block(s,'DATA',build(df,end)),'DATA_ALT',build(df,end,ALT)),'COMPARE',page(compare(df,end)))
   open(html,'w',encoding='utf-8').write(s); print('Updated to',end)

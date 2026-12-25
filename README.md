@@ -2,12 +2,13 @@
 
 Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regressed on 1y1y 6s, the 1y1y/2y1y/3y1y forward fly (5-day average) and US 2s5s10s, in levels and daily changes, over 3-month and 6-month windows. Figures are a snapshot as of 24 Dec 2026.
 
-The page is a single self-contained `index.html` (d3 loads from cdnjs). It has four tabs:
+The page is a single self-contained `index.html` (d3 loads from cdnjs). It has five tabs:
 
 - **Regression model:** the move split by component (between any two dates, with zoom, one axis per line or normalised), equation, fit, residuals and diagnostics.
 - **Signal backtest** (`#backtest`): trades the levels residual at ±kσ, receive above and pay below. It uses the in-sample fit, so the results look better than a live strategy would. A walk-forward check is quoted under the headline.
 - **Model comparison** (`#comparison`): a few models in charts (the current model with and without Germany, forward slopes with 1y1y as duration, and the earlier models with a forward fly), with out-of-sample errors, fits, betas and overlap.
 - **2-year test** (`#history`): every day since December 2024 priced with a rolling 6-month fit, with the error, the betas and the trades over time. The model on the first tab next to simpler versions and the earlier models. The model list is `MODELS` in `scripts/long_test.py`.
+- **Momentum** (`#momentum`): the fly with its 15, 30, 60 and 120-day simple moving averages, the crosses, and the P&L of following each one. The lengths are `LEN` in `index.html`.
 
 1y1y ESTR is not used anywhere. The update script skips it if it is in the file.
 
@@ -33,7 +34,7 @@ pip install -r requirements.txt
 python scripts/update_model.py data.xlsx index.html
 ```
 
-This refits both windows and every specification, and rewrites the `DATA`, `DATA_ALT`, `HISTORY`, `COMPARE` and `LONG` blocks and the dates on the page. Change the date at the top of this file by hand.
+This refits both windows and every specification, and rewrites the `DATA`, `DATA_ALT`, `HISTORY`, `MOMENTUM`, `COMPARE` and `LONG` blocks and the dates on the page. Change the date at the top of this file by hand.
 
 Add new ECB decision dates to `MEETINGS` in `scripts/update_model.py`. They draw the meeting lines on the component chart and set the days on which the ECB series jumps, which affects only the "roll-adjusted" comparison rows, not the model.
 
