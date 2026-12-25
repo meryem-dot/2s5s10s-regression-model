@@ -20,9 +20,9 @@ WITH_X=[('X',)]+[c+('X',) for c in SPECS+EXTRA]  # every row again with the 6m E
 # A forward slope with 1y1y as the level (duration), with or without US or the 1y swap.
 FWD=[('P','F','U'),('P','F'),('Q','F'),('P','F','Y'),('Q','F','Y')]
 # The same idea with the German fly added.
-GER=[('F','P','U','G'),('F','P','G'),('F','G'),('G',)]
+GER=[('F','A5','U','G'),('F','P','U','G'),('F','A5','G'),('F','G'),('G',)]
 # The page's comparison tab: with the German fly, then the earlier slope model, the forward slopes, and 1y1y or ECB with the two forward flies.
-PAGE=GER+[('S','A5','U','X')]+FWD+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
+PAGE=GER+[('F','A5','U'),('S','A5','U','X')]+FWD+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
 SHORT={'F':'1y1y','P':'1y1y/2y1y','Q':'1y1y/3y1y','U':'US','G':'Germany','S':'Slope (1y1y − 1y)','X':'fixing','Y':'1y','E':'ECB','Er':'ECB','A5':'1y1y/2y1y/3y1y','B5':'2y1y/3y1y/4y1y'}  # chart labels
 r=um.r
 def frame(df):

@@ -1,6 +1,6 @@
 # 2s5s10s 6s regression model
 
-Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regressed on 1y1y 6s, the 1y1y/2y1y slope, US 2s5s10s and the German 2s5s10s (spline curve), in levels and daily changes, over 3-month and 6-month windows. Figures are a snapshot as of 24 Dec 2026.
+Interactive page for the EUR 2s5s10s 6s fly (2 × 5y − 2y − 10y, in bp) regressed on 1y1y 6s, the 1y1y/2y1y/3y1y forward fly (5-day average), US 2s5s10s and the German 2s5s10s (spline curve), in levels and daily changes, over 3-month and 6-month windows. Figures are a snapshot as of 24 Dec 2026.
 
 The page is a single self-contained `index.html` (d3 loads from cdnjs). It has four tabs:
 
