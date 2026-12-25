@@ -9,8 +9,7 @@ import numpy as np, pandas as pd, statsmodels.api as sm
 from statsmodels.tsa.stattools import coint
 from statsmodels.stats.outliers_influence import variance_inflation_factor as vif
 import update_model as um
-# The ECB series jumps on the Monday after each meeting, when it moves to a new meeting. Add new Mondays here.
-ROLLS=['2026-07-27','2026-09-14','2026-11-02','2026-12-21']
+ROLLS=um.ROLLS
 TRAIN=63
 NAMES=um.NAMES
 SPECS=[('F',),('E',),('A',),('B',),('F','A'),('F','B'),('E','A'),('E','B'),   # the requested grid

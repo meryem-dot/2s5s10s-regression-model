@@ -97,6 +97,8 @@ def load(p):
   if df.Y.abs().median()<20: df['Y']*=100
   df['S']=df.F-df.Y
   return df
+# The ECB series jumps on the Monday after each Thursday meeting, when it moves to a new meeting. Add new Mondays here.
+ROLLS=['2026-07-27','2026-09-14','2026-11-02','2026-12-21']
 def windows(end):
   e=pd.Timestamp(end)
   return {'3m':e-pd.DateOffset(months=3),'6m':e-pd.DateOffset(months=6)}
@@ -107,6 +109,8 @@ def build(df,end):
     L=M.loc[s.strftime('%Y-%m-%d'):end]; D=L.diff().dropna(); o={}
     o['regression_levels'],o['coefs_levels'],o['fit_levels'],o['diagnostics_levels']=fit(L.y,L[TERMS],True,L)
     o['regression_changes'],o['coefs_changes'],o['fit_changes'],o['diagnostics_changes']=fit(D.y,D[TERMS],False,L)
+    o['factors']=[dict(term=t,v=[r(x,2) for x in L[t]]) for t in TERMS]  # levels, for the component charts
+    o['ecb']=[str((d-pd.Timedelta(days=4)).date()) for d in pd.to_datetime(ROLLS) if L.index[0]<=str((d-pd.Timedelta(days=4)).date())<=L.index[-1]]
     out[w]=o
   return out
 def write_block(s,name,obj):
