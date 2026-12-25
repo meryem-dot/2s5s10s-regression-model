@@ -12,11 +12,12 @@ import update_model as um
 # The ECB series jumps on the Monday after each meeting, when it moves to a new meeting. Add new Mondays here.
 ROLLS=['2026-07-27','2026-09-14','2026-11-02','2026-12-21']
 TRAIN=63
-NAMES={'F':'1y1y 6s','E':'ECB 6s','A':'1y1y/2y1y/3y1y','B':'2y1y/3y1y/4y1y','Er':'ECB 6s, roll-adjusted','A5':'1y1y/2y1y/3y1y (5d avg)','B5':'2y1y/3y1y/4y1y (5d avg)','U':'US 2s5s10s','U1':'US 2s5s10s, previous day'}
+NAMES=um.NAMES
 SPECS=[('F',),('E',),('A',),('B',),('F','A'),('F','B'),('E','A'),('E','B'),   # the requested grid
   ('U',),('F','U'),('E','U'),('F','A','U'),('F','B','U'),('E','A','U'),('E','B','U')]   # and the same with US 2s5s10s
 EXTRA=[('F','A5'),('F','B5'),('Er',),('Er','A5'),('F','A5','U'),('F','B5','U'),('Er','A5','U'),('F','A5','U1')]                             # fixes for quote noise and the ECB roll
-CRIT=['oos','stab','vif','nw','eg','hl']
+WITH_X=[('X',)]+[c+('X',) for c in SPECS+EXTRA]  # every row again with the 6m Euribor fixing
+SHORT=['F','F+A5','F+X','F+A5+U','F+A5+X','F+A5+U+X']
 r=um.r
 def frame(df):
   d=df.copy()
@@ -73,7 +74,10 @@ def loadings(rate):
 def overlap(d,wins,end):
   L=d.loc[wins['6m']:end]; w=loadings(float(L.F.mean())/1e4); e=np.eye(10)
   legs={'F':e[1],'A':-e[1]+2*e[2]-e[3],'B':-e[2]+2*e[3]-e[4]}; legs['A5'],legs['B5']=legs['A'],legs['B']
-  out=dict(load=[r(v,3) for v in list(w[:5])+[w[5:].sum()]],pairs=[])
+  def half(f):  # same fly on half-year forwards, to bump only the first 6 months
+    df=np.cumprod(1/(1+f/2)); S=lambda n:1e4*(1-df[2*n-1])/df[1:2*n:2].sum(); return 2*S(5)-S(2)-S(10)
+  h=np.full(20,float(L.F.mean())/1e4); fix=half(h+1e-4*np.eye(20)[0])-half(h)
+  out=dict(fix=r(fix,2),load=[r(v,3) for v in list(w[:5])+[w[5:].sum()]],pairs=[])
   for c in (('F','A'),('F','B'),('E','A'),('E','B'),('F','A5')):
     f,a=c; q=dict(id='+'.join(c),name=' + '.join(NAMES[k] for k in c)); C=L.diff().dropna()
     j=ols(L,c); u=sm.OLS(L[a],sm.add_constant(L[f])).fit().resid; O=pd.DataFrame({'y':L.y,'f':L[f],'u':u}); o=ols(O,('f','u'))
@@ -101,19 +105,20 @@ def trade(y,z,k,exit_at=.5):
 def compare(df,end):
   d=frame(df).loc[:end]; D=d.diff().iloc[1:]; wins=um.windows(end); rows,err={},{}
   if len(d)<2*TRAIN: raise SystemExit(f'compare_specs needs at least {2*TRAIN} days of history')
-  for c in SPECS+EXTRA:
-    o,e,ec,s,ex=one(d,D,c,wins,end); o['asked']=c in SPECS; rows[o['id']]=o; err[o['id']]=(e,ec,s,ex)
+  for c in SPECS+EXTRA+WITH_X:
+    o,e,ec,s,ex=one(d,D,c,wins,end); o['asked']=c in SPECS or c[:-1] in SPECS+[()]; rows[o['id']]=o; err[o['id']]=(e,ec,s,ex)
   allrows=list(rows.values()); rank(allrows)
-  best,base='F+A5+U','F+A5'; e,ec,s,ex=err[best]; f=(d.y.diff().shift(-1)).reindex(e.index)
+  best,base='+'.join(um.MODEL),'F+A5'; e,ec,s,ex=err[best]; f=(d.y.diff().shift(-1)).reindex(e.index)
   q=pd.DataFrame({'d':f,'e':e}).dropna(); m=sm.OLS(q.d,sm.add_constant(q.e)).fit(cov_type='HAC',cov_kwds={'maxlags':5})
   g=d.y.diff().shift(-2).reindex(e.index); q2=pd.DataFrame({'d':g,'e':e}).dropna(); m2=sm.OLS(q2.d,sm.add_constant(q2.e)).fit(cov_type='HAC',cov_kwds={'maxlags':5})
-  tests=dict(dm_vs_F=r(dm(err['F'][0],e),1),dm_us=r(dm(err[base][0],e),1),dm_us_expand=r(dm(err[base][3],ex),1),dm_us_chg=r(dm(err[base][1],ec),1),dm_chg=r(dm(err['F'][1],ec),1),
+  tests=dict(dm_vs_F=r(dm(err['F'][0],e),1),dm_chg=r(dm(err['F'][1],ec),1),
     revert=r(m.params.e,2),revert_t=r(m.tvalues.e,1),revert2=r(m2.params.e,2),revert2_t=r(m2.tvalues.e,1),zero_chg=r(rmse(D.y.reindex(e.index)),2),
     ac={k:r(D[k].autocorr(1),2) for k in ('y','F','A','B','E')},
-    smooth=[dict(k=k,roll=r(rmse(walk(d,('F','A' if k==1 else f'A{k}','U'),start=TRAIN+1)[0]),2)) for k in (1,)+um.LENGTHS],
+    smooth=[dict(k=k,roll=r(rmse(walk(d,('F','A' if k==1 else f'A{k}','X'),start=TRAIN+1)[0]),2)) for k in (1,)+um.LENGTHS],
     trades=[trade(d.y.reindex(e.index),e/s,k) for k in (1.5,2)],
     below=int((lambda v: next((i for i,x in enumerate(v[::-1]) if x>-1),len(v)))(list(e/s))))
-  return dict(end=end,start6=str(d.loc[wins['6m']:].index[0].date()),start3=str(d.loc[wins['3m']:].index[0].date()),oos_from=str(e.index[0].date()),oos_n=len(e),best=best,base=base,specs=sorted(allrows,key=lambda o:o['score']),overlap=overlap(d,wins,end),tests=tests)
+  short=[dict(id=i,dm=None if i==base else [r(dm(err[base][j],err[i][j]),1) for j in (0,3,1)]) for i in SHORT]
+  return dict(short=short,end=end,start6=str(d.loc[wins['6m']:].index[0].date()),start3=str(d.loc[wins['3m']:].index[0].date()),oos_from=str(e.index[0].date()),oos_n=len(e),best=best,base=base,specs=sorted(allrows,key=lambda o:o['score']),overlap=overlap(d,wins,end),tests=tests)
 if __name__=='__main__':
   df=um.load(sys.argv[1]); end=sys.argv[2] if len(sys.argv)>2 else str(df.index[-1].date()); R=compare(df,end)
   for o in R['specs']:
