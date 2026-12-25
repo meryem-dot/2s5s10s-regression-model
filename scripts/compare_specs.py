@@ -15,10 +15,10 @@ TRAIN=63
 NAMES=um.NAMES
 SPECS=[('F',),('E',),('A',),('B',),('F','A'),('F','B'),('E','A'),('E','B'),   # the requested grid
   ('U',),('F','U'),('E','U'),('F','A','U'),('F','B','U'),('E','A','U'),('E','B','U')]   # and the same with US 2s5s10s
-EXTRA=[('F','A5'),('F','B5'),('Er',),('Er','A5'),('F','A5','U'),('F','B5','U'),('Er','A5','U'),('F','A5','U1'),('E','A5','U'),('E','B5','U'),('Er','B5','U')]                             # fixes for quote noise and the ECB roll
+EXTRA=[('F','A5'),('F','B5'),('Er',),('Er','A5'),('F','A5','U'),('F','B5','U'),('Er','A5','U'),('F','A5','U1'),('E','A5','U'),('E','B5','U'),('Er','B5','U'),('S','A5'),('S','A5','U')]                             # fixes for quote noise and the ECB roll
 WITH_X=[('X',)]+[c+('X',) for c in SPECS+EXTRA]  # every row again with the 6m Euribor fixing
-# The page's comparison tab: the two front-end factors with the two forward flies, always with US and the fixing.
-PAGE=[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
+# The page's comparison tab: the slope with and without US, then 1y1y or ECB with the two forward flies. All have the fixing.
+PAGE=[('S','A5','U','X'),('S','A5','X')]+[(f,a,'U','X') for f in ('F','Er','E') for a in ('A5','B5')]
 r=um.r
 def frame(df):
   d=df.copy()
@@ -125,8 +125,8 @@ def page(R):
   """The part of compare() that the page draws."""
   ids=['+'.join(c) for c in PAGE]; ids=ids if R['best'] in ids else [R['best']]+ids; by={o['id']:o for o in R['specs']}; specs=[]
   for i in ids:
-    o=by[i]; k=i.split('+'); short=k[2:]==['U','X']
-    specs.append(dict(id=i,label=' + '.join(NAMES[x].replace(' (5d avg)','').replace(', roll-adjusted','') for x in (k[:2] if short else k)),
+    o=by[i]; k=i.split('+'); short=k[2:] in (['U','X'],['X'])
+    specs.append(dict(id=i,label=' + '.join(NAMES[x].replace(' (5d avg)','').replace(', roll-adjusted','') for x in (k[:2] if short else k))+(', no US' if k[2:]==['X'] else ''),
       **{x:o[x] for x in ('name','oos','dm','stab','flips','lev3m','lev6m','chg3m','chg6m')}))
   return {**{x:R[x] for x in ('end','start6','start3','oos_from','oos_n','best','tests')},'specs':specs}
 if __name__=='__main__':
