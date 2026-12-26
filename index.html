@@ -1167,13 +1167,14 @@ dash.draw('tsma', (el) => {
       }
       return {a, b, cross, label: a ? `${S[a].short} against ${S[b].short}` : `2s5s10s against its ${S[b].name}`};
     };
-    const P = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [2, 3], [3, 4]].map(([a, b]) => pair(a, b)), st = {p: 4, range: 252, off: new Set()};
+    const P = [[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4], [0, 1], [0, 2], [0, 3], [0, 4]].map(([a, b]) => pair(a, b)), st = {p: 0, range: 252, off: new Set()};
     const last = N - 1;
     const below = S.slice(1).filter((q) => M.v[last] < q.v[last]).map((q) => q.short), join = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
     const above = S.slice(1).filter((q) => M.v[last] >= q.v[last]).map((q) => q.short);
     $('mom-lede').innerHTML = `2s5s10s is at <b>${n(M.v[last])}</b> bp, ${[below.length ? `<b>below</b> its ${join(below)} average${below.length > 1 ? 's' : ''}` : '', above.length ? `<b>above</b> its ${join(above)} average${above.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}.`;
     $('mom-sub').textContent = `${day(M.dates[0])} to ${day(M.dates[last])}, simple averages of the daily closes. The 120-day average starts on ${day(M.dates[first])}.`;
-    $('mom-pick').innerHTML = P.map((p, k) => `<option value="${k}"${k === st.p ? ' selected' : ''}>${p.label}</option>`).join('') + '<option value="-1">None</option>';
+    const opts = (own) => P.map((p, k) => (!p.a === own ? `<option value="${k}"${k === st.p ? ' selected' : ''}>${p.label}</option>` : '')).join('');
+    $('mom-pick').innerHTML = `<optgroup label="Between averages">${opts(false)}</optgroup><optgroup label="2s5s10s itself">${opts(true)}</optgroup><option value="-1">None</option>`;
     $('mom-pick').addEventListener('change', (e) => { st.p = +e.target.value; draw(); });
     const marks = (c, p, from, at) => c.svg.append('g').selectAll('path').data(p.cross.filter((q) => q.i >= from)).join('path')
       .attr('d', (q) => d3.symbol(d3.symbolTriangle, 70)()).attr('transform', (q) => `translate(${c.x(days[q.i])},${c.y(at(q.i)) + (q.up ? 11 : -11)}) rotate(${q.up ? 0 : 180})`)
