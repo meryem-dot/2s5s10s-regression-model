@@ -9,7 +9,7 @@ The page is a single self-contained `index.html` (d3 loads from cdnjs). It has s
 - **Model comparison** (`#comparison`): a few models in charts (the current model with and without Germany, forward slopes with 1y1y as duration, and the earlier models with a forward fly), with out-of-sample errors, fits, betas and overlap.
 - **2-year test** (`#history`): every day since December 2024 priced with a rolling 6-month fit, with the error, the betas and the trades over time. The model on the first tab next to simpler versions and the earlier models. The model list is `MODELS` in `scripts/long_test.py`.
 - **Momentum** (`#momentum`): the fly with its 15, 30, 60 and 120-day simple moving averages, with the crosses of one pair marked. The lengths are `LEN` in `index.html`.
-- **Macro** (`#macro`): CPI, PMI and GDP next to 2s5s10s or 1y1y, and a test of extra factors against random series (`scripts/macro.py`).
+- **Macro** (`#macro`): CPI, PMI and GDP next to 2s5s10s or 1y1y (`scripts/macro.py`). The script also prints a test of extra factors against random series.
 
 1y1y ESTR is not used anywhere. The update script skips it if it is in the file.
 

@@ -1,4 +1,4 @@
-"""Macro tab: monthly and quarterly releases next to the fly, and a search for a driver the model misses.
+"""Macro tab: monthly and quarterly releases next to the fly. Also prints a search for a driver the model misses, which is not on the page.
 
 The macro file has date/value column pairs with the name above the values: FWISEU55 Index (%), CESIEUR Index, 3m5y vol, SX5E Index and
 EUR/USD daily, and CPI, GDP and PMI by reference period (first releases).
@@ -35,13 +35,14 @@ def macro(df,p,end):
   for k in ('SX','FX'): d[k]=100*np.log(d[k])
   d=d.dropna(subset=list(NEW)); base=um.MODEL; e0,_,_=walk(d,base)
   def test(k):
-    e,_,b=walk(d,base+(k,)); s=np.sign(b[k]); return dict(name={**NEW,**OLD}[k],new=k in NEW,rmse=r(rmse(e),2),t=r(dm(e,e0),1),pos=r(float((s>0).mean()),2))
+    e,_,b=walk(d,base+(k,)); s=np.sign(b[k]); return dict(name={**NEW,**OLD}[k],rmse=r(rmse(e),2),t=r(dm(e,e0),1),pos=r(float((s>0).mean()),2))
   rng=np.random.default_rng(1); noise=[]
   for _ in range(DRAWS): d['W']=np.cumsum(rng.standard_normal(len(d))); noise.append(rmse(walk(d,base+('W',))[0]))
+  lo,mid,hi=np.quantile(noise,[.05,.5,.95]); print(f'Extra factor test: model {rmse(e0):.2f} bp, with a random series {lo:.2f} to {hi:.2f} (median {mid:.2f})')
+  for k in [*NEW,*OLD]: o=test(k); print(f"  {o['name']}: {o['rmse']} bp, t {o['t']}, beta positive {o['pos']:.0%}")
   fly=pd.Series({pd.Timestamp(k):v for k,v in df.attrs['fly'].items()}).loc[:end]; o={}
   for k in MACRO.values():
     x=m[k].loc[:pd.Timestamp(end)+pd.offsets.MonthEnd(0)]; f='QE' if k=='GDP' else 'ME'
     a=pd.DataFrame({'x':x,'y':fly.resample(f).mean(),'F':df.F.resample(f).mean()}).dropna()
     o[k]=dict(dates=[str(q.date()) for q in x.index],v=[r(v,2) for v in x],n=len(a),y=r(a.x.corr(a.y),2),F=r(a.x.corr(a.F),2))
-  return dict(series=o,dates=[str(q.date()) for q in df.index],y=[r(v,2) for v in df.y],F=[r(v,1) for v in df.F],daily=daily,
-    base=r(rmse(e0),2),days=len(e0),start=str(e0.index[0].date()),noise=[r(float(v),2) for v in np.quantile(noise,[.05,.5,.95])],tests=[test(k) for k in [*NEW,*OLD]])
+  return dict(series=o,dates=[str(q.date()) for q in df.index],y=[r(v,2) for v in df.y],F=[r(v,1) for v in df.F],daily=daily)
