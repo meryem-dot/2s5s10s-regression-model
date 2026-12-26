@@ -38,6 +38,8 @@ python scripts/update_model.py data.xlsx index.html
 
 To refresh the Macro tab too, add `--macro macro.xlsx`. The columns it needs are listed in `scripts/macro.py`. Without it, that tab keeps its previous figures.
 
+To refresh the carry in the backtest's Cumulative P&L graph, add `--carry carry.xlsx`: a workbook with a `Forwards` sheet, dates in the first column and a `3m fwd` column (bp). The method is described in `scripts/carry.py`. Without it, days after the last figure use that last figure.
+
 This refits both windows and rewrites the `DATA`, `DATA_ALT`, `HISTORY`, `MOMENTUM` and `CHECKS` blocks and the dates on the page. Change the date at the top of this file by hand.
 
 Add new ECB decision dates to `MEETINGS` in `scripts/update_model.py`. They draw the meeting lines on the component chart and set the days on which the ECB series jumps, which affects only the "roll-adjusted" comparison rows, not the model.

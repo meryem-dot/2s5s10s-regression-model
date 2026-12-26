@@ -339,8 +339,9 @@ window.dash = (() => {
 <div class="rg-chart"><svg id="bt-c1" height="320" role="img" aria-label="Residual with bands and trade markers"></svg></div>
 <div class="rg-legend"><span><span class="rg-sw rg-sw-dashed" style="color:var(--cds-chart-reference)"></span>Full-sample ±kσ</span><span><span class="rg-sw rg-sw-band rg-sw-band2"></span>60-day rolling ±kσ (prior days only)</span><span style="color:var(--c1)"><span class="rg-sw rg-sw-dot"></span>Receive</span><span style="color:var(--c0)"><span class="rg-sw rg-sw-dot"></span>Pay</span><span><span class="rg-sw rg-sw-dot" style="background:none;border:2px solid currentColor;width:9px;height:9px"></span>Exit</span></div>
 </section>
-<section class="rg-card"><h2 class="rg-h2">Cumulative P&amp;L</h2><p class="rg-sub">Change in the actual fly in bp per unit of fly risk, marked at each close, before bid-offer and carry.</p>
-<div class="rg-chart" style="min-height:200px"><svg id="bt-c2" height="200" role="img" aria-label="Cumulative P&L"></svg></div></section>
+<section class="rg-card"><h2 class="rg-h2">Cumulative P&amp;L</h2><p class="rg-sub">Change in the actual fly in bp per unit of fly risk, marked at each close, before bid-offer. Carry is spot minus 3m forward, spread over the days a trade is open.</p>
+<div class="rg-chart" style="min-height:200px"><svg id="bt-c2" height="200" role="img" aria-label="Cumulative P&L with and without carry"></svg></div>
+<div class="rg-legend" id="bt-carry"></div></section>
 <section class="rg-card"><h2 class="rg-h2">Maximise the win rate</h2><p class="rg-sub">Searches every combination of entry (1.5 to 2.5σ), exit (back inside ±0.5σ or ±1σ, or a 1 to 10-day hold) and band check, then ranks them. Ties are broken by total P&amp;L. Apply puts that setting on the charts above.</p>
 <div class="rg-switches" id="bt-optctl"></div>
 <div class="rg-tablewrap"><table class="rg-table" id="bt-opt"></table></div></section>
@@ -1092,8 +1093,13 @@ dash.draw('tsma', (el) => {
 </script>
 <script>
 // Signal backtest: trades the levels residual at ±kσ using the page's DATA (in-sample fit).
+// CARRY: bp earned over 3 months by paying the fly (spot minus 3m forward), by date. See scripts/carry.py.
+const CARRY = {"2026-06-18":0.88,"2026-06-19":1.03,"2026-06-22":0.53,"2026-06-23":0.1,"2026-06-24":0.38,"2026-06-25":0.88,"2026-06-26":0.383,"2026-06-29":0.445,"2026-06-30":0.348,"2026-07-01":0.525,"2026-07-02":0.35,"2026-07-03":0.95,"2026-07-06":0.915,"2026-07-07":1.244,"2026-07-08":2.095,"2026-07-09":1.509,"2026-07-10":1.732,"2026-07-13":2.329,"2026-07-14":1.815,"2026-07-15":1.165,"2026-07-16":1.91,"2026-07-17":2.515,"2026-07-20":2.225,"2026-07-21":2.495,"2026-07-22":2.7,"2026-07-23":3.25,"2026-07-24":2.66,"2026-07-27":1.78,"2026-07-28":1.46,"2026-07-29":2.565,"2026-07-30":2.34,"2026-07-31":2.711,"2026-08-03":1.86,"2026-08-04":1.275,"2026-08-05":1.953,"2026-08-06":2.367,"2026-08-07":2.361,"2026-08-10":1.605,"2026-08-11":2.84,"2026-08-12":2.73,"2026-08-13":2.8,"2026-08-14":2.99,"2026-08-17":1.655,"2026-08-18":2.705,"2026-08-19":2.82,"2026-08-20":2.755,"2026-08-21":2.6,"2026-08-24":1.837,"2026-08-25":1.949,"2026-08-26":2.22,"2026-08-27":1.97,"2026-08-28":3.715,"2026-08-31":3.1,"2026-09-01":3.62,"2026-09-02":3.57,"2026-09-03":3.19,"2026-09-04":3.18,"2026-09-07":3.597,"2026-09-08":4.405,"2026-09-09":4.56,"2026-09-10":5.63,"2026-09-11":5.665,"2026-09-14":7.128,"2026-09-15":5.207,"2026-09-16":4.73,"2026-09-17":4.87,"2026-09-18":5.299,"2026-09-21":4.87,"2026-09-22":4.88,"2026-09-23":6.545,"2026-09-24":7.41,"2026-09-25":4.839,"2026-09-28":0.744,"2026-09-29":3.925,"2026-09-30":4.105,"2026-10-01":3.596,"2026-10-02":3.99,"2026-10-05":3.864,"2026-10-06":3.55,"2026-10-07":4.015,"2026-10-08":5.995,"2026-10-09":5.215,"2026-10-12":5.35,"2026-10-13":3.837,"2026-10-14":5.09,"2026-10-15":4.48,"2026-10-16":4.375,"2026-10-19":4.17,"2026-10-20":2.795,"2026-10-21":5.709,"2026-10-22":3.11,"2026-10-23":4.21,"2026-10-26":4.0,"2026-10-27":3.545,"2026-10-28":4.91,"2026-10-29":4.52,"2026-10-30":3.54,"2026-11-02":4.02,"2026-11-03":3.275,"2026-11-04":2.06,"2026-11-05":3.27,"2026-11-06":3.715,"2026-11-09":3.305,"2026-11-10":5.055,"2026-11-11":3.249,"2026-11-12":3.243,"2026-11-13":4.435,"2026-11-16":3.925,"2026-11-17":3.54,"2026-11-18":4.12,"2026-11-19":4.39,"2026-11-20":2.98,"2026-11-23":2.9,"2026-11-24":2.29,"2026-11-25":0.185,"2026-11-26":2.37,"2026-11-27":2.04,"2026-11-30":1.59,"2026-12-01":2.605,"2026-12-02":2.531,"2026-12-03":2.12,"2026-12-04":1.485,"2026-12-07":1.11,"2026-12-08":1.135,"2026-12-09":1.395,"2026-12-10":1.02,"2026-12-11":0.745,"2026-12-14":0.635,"2026-12-15":0.23,"2026-12-16":0.13,"2026-12-17":1.135,"2026-12-18":0.55,"2026-12-21":0.975,"2026-12-22":1.015,"2026-12-23":1.604,"2026-12-24":4.714};
 {
-const sets=()=>Object.fromEntries(Object.entries(dash.raw).map(([w,v])=>[w,{sigma:v.fit_levels[0].sigma,rows:v.regression_levels.map(r=>[r.date,r.actual,r.fitted,r.residual])}]));
+const CDAYS=Object.keys(CARRY).sort();
+// Carry of paying between two closes: the previous close's 3-month figure spread over 91 calendar days.
+const carryStep=(a,b)=>{let d=null;for(const x of CDAYS){if(x>a)break;d=x}return d?CARRY[d]/91*(Date.parse(b)-Date.parse(a))/864e5:0};
+const sets=()=>Object.fromEntries(Object.entries(dash.raw).map(([w,v])=>[w,{sigma:v.fit_levels[0].sigma,rows:v.regression_levels.map(r=>[r.date,r.actual,r.fitted,r.residual]),step:v.regression_levels.map((r,j,a)=>j?carryStep(a[j-1].date,r.date):0)}]));
 let D=sets();
 const $=i=>document.getElementById(i);
 const f=(v,n=2)=>(v>0.004?'+':v<-0.004?'−':'')+Math.abs(v).toFixed(n);
@@ -1104,13 +1110,13 @@ const exLab=v=>v=='fv'?'At ±0.5σ':String(v)[0]=='b'?(+String(v).slice(1)?'At �
 const exName=v=>v=='fv'?'Back inside ±0.5σ':String(v)[0]=='b'?'Back inside ±'+String(v).slice(1)+'σ':v+'-day hold';
 const opts=()=>{const ex=EXITS.map(([v])=>v);if(!ex.includes(st.ex))ex.push(st.ex);const ks=[1.5,2,2.5];if(!ks.includes(st.k)){ks.push(st.k);ks.sort((a,b)=>a-b)}return [['fly','Forward fly',[['avg','5-day average'],['raw','No average']]],['win','Window',[['6m','6m'],['3m','3m']]],['k','Entry',ks.map(k=>[k,k+'σ'])],['ex','Exit',ex.map(v=>[v,exLab(v)])],['cf','60d band check',[[false,'Off'],[true,'On']]]]};
 function run(o){
-  const {rows,sigma}=D[o.win],n=rows.length,res=rows.map(r=>r[3]),act=rows.map(r=>r[1]),z=res.map(v=>v/sigma),bw=60;
+  const {rows,sigma,step}=D[o.win],n=rows.length,res=rows.map(r=>r[3]),act=rows.map(r=>r[1]),z=res.map(v=>v/sigma),bw=60;
   const mu=[],sd=[];
   for(let j=0;j<n;j++){if(j<bw){mu.push(null);sd.push(null);continue}
     const w=res.slice(j-bw,j),m=w.reduce((a,b)=>a+b,0)/w.length;mu.push(m);sd.push(Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/(w.length-1)))}
-  const band=o.ex==='fv'?0.5:String(o.ex)[0]==='b'?+String(o.ex).slice(1):null,hold=band==null?+o.ex:0;let pos=0,cur=null,cum=0;const tr=[],pnl=[];
+  const band=o.ex==='fv'?0.5:String(o.ex)[0]==='b'?+String(o.ex).slice(1):null,hold=band==null?+o.ex:0;let pos=0,cur=null,cum=0,car=0;const tr=[],pnl=[],net=[];
   for(let j=0;j<n;j++){
-    if(j>0&&pos)cum+=pos*(act[j]-act[j-1]);
+    if(j>0&&pos){cum+=pos*(act[j]-act[j-1]);car+=pos*step[j];cur.carry+=pos*step[j]}
     if(pos){const held=j-cur.j;let why=null;
       if(hold){if(held>=hold)why=hold+'-day hold'}
       else{const nm='Inside ±'+band+'σ';if(pos<0&&z[j]<=band)why=nm;if(pos>0&&z[j]>=-band)why=nm;
@@ -1119,14 +1125,14 @@ function run(o){
       if(why){Object.assign(cur,{xj:j,why,days:held,pnl:pos*(act[j]-act[cur.j])});tr.push(cur);pos=0;cur=null}
     }else if(j>0&&Math.abs(z[j])>=o.k&&Math.abs(z[j-1])<o.k){
       const hi=z[j]>0;
-      if(!o.cf||(sd[j]!=null&&(hi?res[j]>mu[j]+o.k*sd[j]:res[j]<mu[j]-o.k*sd[j]))){pos=hi?-1:1;cur={j,side:pos,z:z[j],d:rows[j][0]}}
+      if(!o.cf||(sd[j]!=null&&(hi?res[j]>mu[j]+o.k*sd[j]:res[j]<mu[j]-o.k*sd[j]))){pos=hi?-1:1;cur={j,side:pos,z:z[j],d:rows[j][0],carry:0}}
     }
-    pnl.push(cum);
+    pnl.push(cum);net.push(cum+car);
   }
   if(cur){Object.assign(cur,{xj:null,why:'Open',days:n-1-cur.j,pnl:pos*(act[n-1]-act[cur.j])});tr.push(cur)}
   let pk=0,dd=0;pnl.forEach(v=>{pk=Math.max(pk,v);dd=Math.min(dd,v-pk)});
   const tot=tr.reduce((a,t)=>a+t.pnl,0);
-  return {rows,sigma,res,mu,sd,tr,pnl,dd,n,tot,z};
+  return {rows,sigma,res,mu,sd,tr,pnl,net,dd,n,tot,z};
 }
 function months(rows,x,H){let s='',last='',px=-99;rows.forEach((r,j)=>{const m=r[0].slice(0,7);if(m!==last&&x(j)-px>34){last=m;px=x(j);const[yy,mm]=m.split('-').map(Number);s+=`<text class="rg-lab" x="${x(j)}" y="${H-4}">${new Date(yy,mm-1,1).toLocaleDateString('en-GB',{month:'short'})}</text>`}});return s}
 function grid(L,R,y,lo,hi,step){let s='';for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)s+=`<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" style="stroke:${v==0?'var(--cds-chart-axis)':'var(--cds-chart-grid)'}"/><text class="rg-lab" x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;return s}
@@ -1146,11 +1152,13 @@ function draw1(R){
   s+=months(rows,x,H);svg.innerHTML=s;
 }
 function draw2(R){
-  const svg=$('bt-c2'),W=svg.clientWidth||700,H=200,L=36,Rm=50,T=10,B=22,{pnl,rows,n}=R;
-  const lo=Math.min(0,...pnl)-1,hi=Math.max(0,...pnl)+1,x=j=>L+(W-L-Rm)*j/(n-1),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+  const svg=$('bt-c2'),W=svg.clientWidth||700,H=200,L=36,Rm=50,T=10,B=22,{pnl,net,rows,n}=R;
+  const lo=Math.min(0,...pnl,...net)-1,hi=Math.max(0,...pnl,...net)+1,x=j=>L+(W-L-Rm)*j/(n-1),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
   let s=grid(L,W-Rm,y,lo,hi,hi-lo>20?5:2);
-  s+=`<path d="M${pnl.map((v,j)=>x(j)+','+y(v)).join('L')}" style="fill:none;stroke:var(--c0);stroke-width:2"/>`;
-  s+=`<text x="${W-Rm+6}" y="${y(pnl[n-1])+4}" style="fill:var(--color-fg);font-size:var(--cds-font-size-caption);font-weight:600">${f(pnl[n-1],1)}bp</text>`;
+  const path=(v,css)=>`<path d="M${v.map((q,j)=>x(j)+','+y(q)).join('L')}" style="fill:none;${css}"/>`;
+  s+=path(pnl,'stroke:var(--cds-chart-reference);stroke-width:1.5;stroke-dasharray:5 4')+path(net,'stroke:var(--c0);stroke-width:2');
+  s+=`<text x="${W-Rm+6}" y="${y(net[n-1])+4}" style="fill:var(--color-fg);font-size:var(--cds-font-size-caption);font-weight:600">${f(net[n-1],1)}bp</text>`;
+  $('bt-carry').innerHTML=`<span><span class="rg-sw" style="color:var(--c0)"></span>With carry ${f(net[n-1])}bp</span><span><span class="rg-sw rg-sw-dashed" style="color:var(--cds-chart-reference)"></span>Without carry ${f(pnl[n-1])}bp</span>`;
   s+=months(rows,x,H);svg.innerHTML=s;
 }
 
@@ -1183,7 +1191,7 @@ function render(){
   const ents=[...new Set(all.flatMap(a=>a[2].tr.map(t=>t.d)))].sort();
   $('bt-mx').innerHTML='<thead><tr><th>Entry</th><th>Side</th>'+EXITS.map(([v])=>`<th>${v=='fv'?'±0.5σ':v+'d'}</th>`).join('')+'</tr></thead><tbody>'+ents.map(d=>{const t0=all.flatMap(a=>a[2].tr).find(t=>t.d===d);return `<tr><td>${dfmt(d)}</td><td class="${t0.side<0?'bt-rec':'bt-pay'}">${t0.side<0?'Receive':'Pay'}</td>`+all.map(([v,l,r])=>{const t=r.tr.find(t=>t.d===d);return `<td class="${t&&t.pnl<0?'bt-neg':''}">${t?f(t.pnl)+(t.why==='Open'?'*':''):'<span style="color:var(--color-fg-muted)">skipped</span>'}</td>`}).join('')+'</tr>'}).join('')+'<tr><td><b>Total</b></td><td></td>'+all.map(([v,l,r])=>`<td><b>${f(r.tot,1)}</b></td>`).join('')+'</tr></tbody>';
   $('bt-mxnote').textContent='Skipped: a signal that fired while an earlier trade was still on. * still open, marked at the last close.';
-  $('bt-tt').innerHTML='<thead><tr><th>Entry</th><th>Side</th><th>Fly in</th><th>Residual z</th><th>Exit</th><th>Fly out</th><th>Reason</th><th>Days</th><th>P&amp;L, bp</th></tr></thead><tbody>'+(tr.length?tr.map(t=>`<tr><td>${dfmt(t.d)}</td><td class="${t.side<0?'bt-rec':'bt-pay'}">${t.side<0?'Receive':'Pay'}</td><td>${rows[t.j][1].toFixed(2)}</td><td>${f(t.z)}σ</td><td>${t.xj!=null?dfmt(rows[t.xj][0]):'Open'}</td><td>${(t.xj!=null?rows[t.xj][1]:rows[n-1][1]).toFixed(2)}</td><td>${t.why}</td><td>${t.days}</td><td class="${t.pnl<0?'bt-neg':''}"><b>${f(t.pnl)}</b></td></tr>`).join(''):'<tr><td colspan="9">No signals with these settings.</td></tr>')+'</tbody>';
+  $('bt-tt').innerHTML='<thead><tr><th>Entry</th><th>Side</th><th>Fly in</th><th>Residual z</th><th>Exit</th><th>Fly out</th><th>Reason</th><th>Days</th><th>P&amp;L, bp</th><th>Carry, bp</th></tr></thead><tbody>'+(tr.length?tr.map(t=>`<tr><td>${dfmt(t.d)}</td><td class="${t.side<0?'bt-rec':'bt-pay'}">${t.side<0?'Receive':'Pay'}</td><td>${rows[t.j][1].toFixed(2)}</td><td>${f(t.z)}σ</td><td>${t.xj!=null?dfmt(rows[t.xj][0]):'Open'}</td><td>${(t.xj!=null?rows[t.xj][1]:rows[n-1][1]).toFixed(2)}</td><td>${t.why}</td><td>${t.days}</td><td class="${t.pnl<0?'bt-neg':''}"><b>${f(t.pnl)}</b></td><td class="${t.carry<0?'bt-neg':''}">${f(t.carry)}</td></tr>`).join(''):'<tr><td colspan="10">No signals with these settings.</td></tr>')+'</tbody>';
   optim();
   draw1(R);draw2(R);
 }

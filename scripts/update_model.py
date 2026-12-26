@@ -8,7 +8,7 @@ does not matter: 2s5s10s 6s (bp), 1y1y 6s (%), 1y1y/2y1y/3y1y 6s (bp), 2y1y/3y1y
 1y1y ESTR is skipped if it is in the file. END_DATE defaults to the last date in the file.
 Windows: 3m and 6m back from END_DATE. Days with a missing input (e.g. US holidays) are dropped.
 
-With --macro FILE, also rewrites MACRO (the macro tab, see macro.py).
+With --macro FILE, also rewrites MACRO (the macro tab, see macro.py). With --carry FILE, also rewrites CARRY (carry in the cumulative P&L, see carry.py).
 Rewrites five blocks: DATA (the model), DATA_ALT (the same without the 5-day average), HISTORY (the component chart), MOMENTUM (the moving
 averages) and CHECKS (walk-forward trades and beta stability). DATA and the trades use the last 6 months, the rest uses the whole file.
 """
@@ -141,16 +141,20 @@ def write_block(s,name,obj):
   i=s.index(f'const {name} = ')+len(f'const {name} = '); _,n=json.JSONDecoder().raw_decode(s[i:])
   return s[:i]+json.dumps(obj,separators=(',',':'),allow_nan=False)+s[i+n:]
 if __name__=='__main__':
-  args=sys.argv[1:]; extra=None
-  if '--macro' in args: i=args.index('--macro'); extra=args[i+1]; del args[i:i+2]
+  args=sys.argv[1:]; files={}
+  for flag in ('--macro','--carry'):
+    if flag in args: i=args.index(flag); files[flag]=args[i+1]; del args[i:i+2]
   xlsx,html=args[:2]; df=load(xlsx)
   end=args[2] if len(args)>2 else str(df.index[-1].date())
   df=df.loc[:end]; end=str(df.index[-1].date())
   s=open(html,encoding='utf-8').read()
   s=write_block(write_block(s,'HISTORY',history(df)),'MOMENTUM',momentum(df,end))
-  if extra:
+  if '--macro' in files:
     from macro import macro
-    s=write_block(s,'MACRO',macro(df,extra,end))
+    s=write_block(s,'MACRO',macro(df,files['--macro'],end))
   recent=df.loc[windows(end)['6m']-pd.Timedelta(days=6):]  # a few days before the window, so the first change exists
+  if '--carry' in files:
+    from carry import carry
+    s=write_block(s,'CARRY',carry(df.attrs['fly'],files['--carry'],recent.index[0],end))
   s=write_block(write_block(write_block(s,'DATA',build(recent,end)),'DATA_ALT',build(recent,end,ALT)),'CHECKS',checks(df,recent,end))
   open(html,'w',encoding='utf-8').write(s); print('Updated to',end)
