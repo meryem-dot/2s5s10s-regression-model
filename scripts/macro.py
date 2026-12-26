@@ -40,9 +40,8 @@ def macro(df,p,end):
   for _ in range(DRAWS): d['W']=np.cumsum(rng.standard_normal(len(d))); noise.append(rmse(walk(d,base+('W',))[0]))
   lo,mid,hi=np.quantile(noise,[.05,.5,.95]); print(f'Extra factor test: model {rmse(e0):.2f} bp, with a random series {lo:.2f} to {hi:.2f} (median {mid:.2f})')
   for k in [*NEW,*OLD]: o=test(k); print(f"  {o['name']}: {o['rmse']} bp, t {o['t']}, beta positive {o['pos']:.0%}")
-  fly=pd.Series({pd.Timestamp(k):v for k,v in df.attrs['fly'].items()}).loc[:end]; o={}
+  o={}
   for k in MACRO.values():
-    x=m[k].loc[:pd.Timestamp(end)+pd.offsets.MonthEnd(0)]; f='QE' if k=='GDP' else 'ME'
-    a=pd.DataFrame({'x':x,'y':fly.resample(f).mean(),'F':df.F.resample(f).mean()}).dropna()
-    o[k]=dict(dates=[str(q.date()) for q in x.index],v=[r(v,2) for v in x],n=len(a),y=r(a.x.corr(a.y),2),F=r(a.x.corr(a.F),2))
+    x=m[k].loc[:pd.Timestamp(end)+pd.offsets.MonthEnd(0)]
+    o[k]=dict(dates=[str(q.date()) for q in x.index],v=[r(v,2) for v in x])
   return dict(series=o,dates=[str(q.date()) for q in df.index],y=[r(v,2) for v in df.y],F=[r(v,1) for v in df.F],daily=daily)
