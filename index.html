@@ -103,7 +103,7 @@ body:not(.tab-cmp) #cmp-section{display:none}
 #long-section,#mom-section,#mac-section{display:contents}#long-section .rg-chart,#mom-section .rg-chart,#mac-section .rg-chart{min-height:0}
 body:not(.tab-long) #long-section,body:not(.tab-mom) #mom-section,body:not(.tab-macro) #mac-section{display:none}
 #mac-section .mac-r{top:-3px;height:20px;background:color-mix(in srgb,var(--c1) 30%,transparent)}.mac-band{display:inline-block;width:18px;height:10px;background:color-mix(in srgb,var(--c1) 30%,transparent)}
-.grade-track{background:var(--cds-chart-grid);border-radius:4px}.grade-track i{background:var(--c0)!important}#mom-gap{min-height:220px}#mom-section .cx-keys{margin:var(--cds-gap-md) 0}.mom-row{display:block;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:0 0 0 10px;cursor:pointer}.mom-row[aria-pressed=true]{border-left-color:var(--c0)}.mom-row:focus-visible{outline:2px solid var(--c0);outline-offset:2px}.mom-row .cmp-track i{border-radius:0}.mom-row .cmp-track u{border-left:1px solid var(--cds-chart-reference)}
+.grade-track{background:var(--cds-chart-grid);border-radius:4px}.grade-track i{background:var(--c0)!important}#mom-section .cx-keys{margin:var(--cds-gap-md) 0}.mom-pick{display:inline-flex;align-items:center;gap:8px;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}.mom-pick select{font:inherit;min-height:36px;padding:4px 10px;border:1px solid var(--color-border-line);border-radius:var(--cds-radius);background:var(--color-panel);color:var(--color-fg)}
 .cmp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:var(--cds-gap-xl);margin-top:var(--cds-gap-sm)}
 .cmp-two{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
 .cmp-panel{min-width:0}.cmp-panel h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0 0 6px}
@@ -420,15 +420,9 @@ window.dash = (() => {
 <p class="rg-lede" id="mom-lede"></p>
 <p class="rg-sub" id="mom-sub"></p>
 </div>
-<section class="rg-card"><h2 class="rg-h2">1. 2s5s10s 6s and its moving averages (bp)</h2>
-<div class="cx-bar" id="mom-bar"></div><div class="cx-keys" id="mom-keys"></div>
+<section class="rg-card"><h2 class="rg-h2">2s5s10s 6s and its moving averages (bp)</h2>
+<div class="cx-bar"><div id="mom-bar"></div><label class="mom-pick">Mark crosses <select id="mom-pick"></select></label></div><div class="cx-keys" id="mom-keys"></div>
 <div class="rg-chart" id="mom-main"></div><p class="rg-sub" id="mom-note"></p></section>
-<section class="rg-card"><h2 class="rg-h2" id="mom-gap-h"></h2>
-<p class="rg-sub">Above zero momentum is up, below zero it is down. A cross is where the line goes through zero.</p>
-<div class="rg-chart" id="mom-gap"></div></section>
-<section class="rg-card"><h2 class="rg-h2">3. Did following each cross make money? (bp, before costs)</h2>
-<p class="rg-sub">Pay the 5y against 2y and 10y after a cross up, receive it after a cross down, from the next day until the opposite cross. Select a row to mark its crosses on the charts.</p>
-<div id="mom-rows"></div><p class="rg-sub" id="mom-foot"></p></section>
 </div>
 <div id="mac-section" role="tabpanel" aria-labelledby="tab-macro">
 <div class="rg-intro">
@@ -1164,26 +1158,23 @@ dash.draw('tsma', (el) => {
     const M = dash.momentum, days = M.dates.map(RG.parse), N = days.length, LEN = [15, 30, 60, 120], first = LEN[LEN.length - 1] - 1;
     const avg = (k) => M.v.map((_, i) => (i < k - 1 ? null : d3.mean(M.v.slice(i - k + 1, i + 1))));
     const S = [{name: '2s5s10s 6s', v: M.v}, ...LEN.map((k) => ({name: `${k}-day average`, short: `${k}-day`, v: avg(k)}))];
-    // Every pair is scored on the same days, from the first day of the longest average.
+    // Crosses count from the first day of the longest average, so every pair covers the same days.
     const pair = (a, b) => {
-      const gap = S[a].v.map((v, i) => (v == null || S[b].v[i] == null ? null : v - S[b].v[i])), cross = [];
-      let side = Math.sign(gap[first]), pnl = 0;
+      const cross = []; let side = Math.sign(S[a].v[first] - S[b].v[first]);
       for (let i = first + 1; i < N; i++) {
-        pnl += side * (M.v[i] - M.v[i - 1]);
-        const s = Math.sign(gap[i]);
+        const s = Math.sign(S[a].v[i] - S[b].v[i]);
         if (s && s !== side) { if (side) cross.push({i, up: s > 0}); side = s; }
       }
-      return {a, b, gap, cross, side, pnl, label: a ? `${S[a].short} against ${S[b].short}` : `2s5s10s against its ${S[b].name}`};
+      return {a, b, cross, label: a ? `${S[a].short} against ${S[b].short}` : `2s5s10s against its ${S[b].name}`};
     };
     const P = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [2, 3], [3, 4]].map(([a, b]) => pair(a, b)), st = {p: 4, range: 252, off: new Set()};
-    const bp = (v, d = 2) => (v > 0 ? '+' : '') + n(v, d) + ' bp', last = N - 1;
+    const last = N - 1;
     const below = S.slice(1).filter((q) => M.v[last] < q.v[last]).map((q) => q.short), join = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
     const above = S.slice(1).filter((q) => M.v[last] >= q.v[last]).map((q) => q.short);
     $('mom-lede').innerHTML = `2s5s10s is at <b>${n(M.v[last])}</b> bp, ${[below.length ? `<b>below</b> its ${join(below)} average${below.length > 1 ? 's' : ''}` : '', above.length ? `<b>above</b> its ${join(above)} average${above.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}.`;
     $('mom-sub').textContent = `${day(M.dates[0])} to ${day(M.dates[last])}, simple averages of the daily closes. The 120-day average starts on ${day(M.dates[first])}.`;
-    const top = Math.max(...P.map((p) => Math.abs(p.pnl))) * 1.05;
-    $('mom-foot').textContent = `Every row covers ${day(M.dates[first])} to ${day(M.dates[last])}. Averages with few crosses say little about whether the rule works.`;
-    const zero = (c) => { if (c.y.domain()[0] < 0 && c.y.domain()[1] > 0) c.svg.append('line').attr('x1', c.m.l).attr('x2', c.W - c.m.r).attr('y1', c.y(0)).attr('y2', c.y(0)).style('stroke', 'var(--cds-chart-reference)'); };
+    $('mom-pick').innerHTML = P.map((p, k) => `<option value="${k}"${k === st.p ? ' selected' : ''}>${p.label}</option>`).join('') + '<option value="-1">None</option>';
+    $('mom-pick').addEventListener('change', (e) => { st.p = +e.target.value; draw(); });
     const marks = (c, p, from, at) => c.svg.append('g').selectAll('path').data(p.cross.filter((q) => q.i >= from)).join('path')
       .attr('d', (q) => d3.symbol(d3.symbolTriangle, 70)()).attr('transform', (q) => `translate(${c.x(days[q.i])},${c.y(at(q.i)) + (q.up ? 11 : -11)}) rotate(${q.up ? 0 : 180})`)
       .style('fill', 'var(--color-fg)').style('stroke', 'var(--color-panel)').attr('stroke-width', 1.5);
@@ -1191,28 +1182,17 @@ dash.draw('tsma', (el) => {
       const p = P[st.p], from = Math.max(0, N - st.range), rows = days.map((d, i) => ({d, i})).slice(from), on = S.map((q, c) => ({...q, c})).filter((q) => !st.off.has(q.c));
       $('mom-bar').innerHTML = `<div class="rg-switch" role="group" aria-label="Period">${[[126, '6 months'], [252, '1 year'], [N, 'All']].map(([k, l]) => `<button type="button" class="rg-seg" data-r="${k}" aria-pressed="${st.range === k}">${l}</button>`).join('')}</div>`;
       $('mom-keys').innerHTML = S.map((q, c) => `<button type="button" class="cx-key" data-l="${c}" aria-pressed="${!st.off.has(c)}"><svg width="18" height="4" class="cx-sw" aria-hidden="true"><line x1="0" x2="18" y1="2" y2="2" style="stroke:var(--c${c})" stroke-width="3"/></svg>${q.name} ${n(q.v[last])}</button>`).join('');
-      let el = $('mom-main'), c = tsBase(el, rows, on.flatMap((q) => q.v.slice(from).filter((v) => v != null)), '2s5s10s 6s and its moving averages', 380, '%b %y');
+      const el = $('mom-main'), c = tsBase(el, rows, on.flatMap((q) => q.v.slice(from).filter((v) => v != null)), '2s5s10s 6s and its moving averages', 380, '%b %y');
       on.slice().reverse().forEach((q) => c.svg.append('path').datum(rows.filter((o) => q.v[o.i] != null)).attr('fill', 'none').style('stroke', `var(--c${q.c})`).attr('stroke-width', q.c ? 2 : 1.5).attr('d', d3.line((o) => c.x(o.d), (o) => c.y(q.v[o.i]))));
-      if (!st.off.has(p.a) && !st.off.has(p.b)) marks(c, p, from, (i) => S[p.b].v[i]);
+      const shown = p && !st.off.has(p.a) && !st.off.has(p.b);
+      if (shown) marks(c, p, from, (i) => S[p.b].v[i]);
       tsHover(el, c, rows, (o) => on.filter((q) => q.v[o.i] != null).map((q) => [q.name, n(q.v[o.i]) + ' bp']));
-      $('mom-note').textContent = `Triangles: ${p.label}, pointing up for a cross up and down for a cross down. Select another cross in section 3.`;
-      $('mom-gap-h').textContent = `2. Momentum: ${p.label} (bp)`;
-      const g = rows.filter((o) => p.gap[o.i] != null); el = $('mom-gap');
-      c = tsBase(el, g, [0].concat(g.map((o) => p.gap[o.i])), `Gap, ${p.label}`, 220, '%b %y'); zero(c);
-      c.svg.append('path').datum(g).style('fill', 'var(--c0)').attr('opacity', .15).attr('d', d3.area((o) => c.x(o.d), () => c.y(0), (o) => c.y(p.gap[o.i])));
-      c.svg.append('path').datum(g).attr('fill', 'none').style('stroke', 'var(--c0)').attr('stroke-width', 2).attr('d', d3.line((o) => c.x(o.d), (o) => c.y(p.gap[o.i])));
-      marks(c, p, from, () => 0);
-      tsHover(el, c, g, (o) => [['Gap', bp(p.gap[o.i])]]);
-      $('mom-rows').innerHTML = P.map((q, k) => {
-        const w = 50 * Math.abs(q.pnl) / top, x = q.cross[q.cross.length - 1];
-        return `<button type="button" class="mom-row" data-p="${k}" aria-pressed="${k === st.p}">` + row({label: q.label}, bp(q.pnl, 1), `<i style="left:${q.pnl < 0 ? 50 - w : 50}%;width:${w}%"></i><u style="left:50%"></u>`, `${q.cross.length} crosses. Now ${q.side > 0 ? 'up' : 'down'}${x ? ` since ${day(M.dates[x.i])}` : ''}.`) + '</button>';
-      }).join('');
-      $('mom-rows').children[st.p].firstChild.classList.add('cmp-cur');
+      $('mom-note').textContent = shown ? `Triangles: ${p.label}, pointing up for a cross up and down for a cross down.` : p ? 'Show both lines to see their crosses.' : '';
     };
     $('mom-section').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-r],[data-l],[data-p]'); if (!b) return;
+      const b = e.target.closest('[data-r],[data-l]'); if (!b) return;
       const [k, v] = Object.entries(b.dataset)[0];
-      if (k === 'r') st.range = +v; else if (k === 'p') st.p = +v; else if (st.off.has(+v)) st.off.delete(+v); else if (st.off.size < S.length - 1) st.off.add(+v);
+      if (k === 'r') st.range = +v; else if (st.off.has(+v)) st.off.delete(+v); else if (st.off.size < S.length - 1) st.off.add(+v);
       draw(); $('mom-section').querySelector(`[data-${k}="${v}"]`).focus({preventScroll: true});
     });
     let mt, mw = 0;
